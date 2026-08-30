@@ -21,14 +21,13 @@
 #include <atomic>
 
 #define REBEL_OBJECT(m_class, m_inherits)                                      \
-                                                                               \
-private:                                                                       \
-    void operator=(const m_class&) = delete;                                   \
-    mutable StringName _class_name;                                            \
     friend class ClassDB;                                                      \
                                                                                \
 public:                                                                        \
     String get_class() const override {                                        \
+        return String(#m_class);                                               \
+    }                                                                          \
+    static _FORCE_INLINE_ String get_class_static() {                          \
         return String(#m_class);                                               \
     }                                                                          \
     const StringName* _get_class_namev() const override {                      \
@@ -36,49 +35,37 @@ public:                                                                        \
             _class_name = get_class_static();                                  \
         return &_class_name;                                                   \
     }                                                                          \
-    static _FORCE_INLINE_ void* get_class_ptr_static() {                       \
-        static int ptr;                                                        \
-        return &ptr;                                                           \
-    }                                                                          \
-    static _FORCE_INLINE_ String get_class_static() {                          \
-        return String(#m_class);                                               \
+    static String inherits_static() {                                          \
+        return String(#m_inherits);                                            \
     }                                                                          \
     static _FORCE_INLINE_ String get_parent_class_static() {                   \
         return m_inherits::get_class_static();                                 \
     }                                                                          \
-    static void get_inheritance_list_static(                                   \
-        List<String>* p_inheritance_list                                       \
-    ) {                                                                        \
-        m_inherits::get_inheritance_list_static(p_inheritance_list);           \
-        p_inheritance_list->push_back(String(#m_class));                       \
-    }                                                                          \
-    static String inherits_static() {                                          \
-        return String(#m_inherits);                                            \
-    }                                                                          \
-    bool is_class(const String& p_class) const override {                      \
-        return (p_class == (#m_class)) ? true : m_inherits::is_class(p_class); \
-    }                                                                          \
-    bool is_class_ptr(void* p_ptr) const override {                            \
-        return (p_ptr == get_class_ptr_static())                               \
-                 ? true                                                        \
-                 : m_inherits::is_class_ptr(p_ptr);                            \
-    }                                                                          \
-                                                                               \
-    static void get_valid_parents_static(List<String>* p_parents) {            \
+    static void get_valid_parents_static(List<String>* parents) {              \
         if (m_class::_get_valid_parents_static                                 \
             != m_inherits::_get_valid_parents_static) {                        \
-            m_class::_get_valid_parents_static(p_parents);                     \
+            m_class::_get_valid_parents_static(parents);                       \
         }                                                                      \
-                                                                               \
-        m_inherits::get_valid_parents_static(p_parents);                       \
+        m_inherits::get_valid_parents_static(parents);                         \
     }                                                                          \
-                                                                               \
-protected:                                                                     \
-    _FORCE_INLINE_ static void (*_get_bind_methods())() {                      \
-        return &m_class::_bind_methods;                                        \
+    static void get_inheritance_list_static(List<String>* inheritance_list) {  \
+        m_inherits::get_inheritance_list_static(inheritance_list);             \
+        inheritance_list->push_back(String(#m_class));                         \
     }                                                                          \
-                                                                               \
-public:                                                                        \
+    static _FORCE_INLINE_ void* get_class_ptr_static() {                       \
+        static int class_pointer;                                              \
+        return &class_pointer;                                                 \
+    }                                                                          \
+    bool is_class(const String& class_name) const override {                   \
+        if (class_name != (#m_class))                                          \
+            return m_inherits::is_class(class_name);                           \
+        return true;                                                           \
+    }                                                                          \
+    bool is_class_ptr(void* pointer) const override {                          \
+        if (pointer != get_class_ptr_static())                                 \
+            return m_inherits::is_class_ptr(pointer);                          \
+        return true;                                                           \
+    }                                                                          \
     static void initialize_class() {                                           \
         static bool initialized = false;                                       \
         if (initialized)                                                       \
@@ -91,48 +78,47 @@ public:                                                                        \
     }                                                                          \
                                                                                \
 protected:                                                                     \
-    void _initialize_classv() override {                                       \
-        initialize_class();                                                    \
+    _FORCE_INLINE_ static void (*_get_bind_methods())() {                      \
+        return &m_class::_bind_methods;                                        \
     }                                                                          \
     _FORCE_INLINE_ bool (Object::* _get_get()                                  \
-                             const)(const StringName& p_name, Variant&)        \
-        const {                                                                \
+                             const)(const StringName&, Variant&) const {       \
         return (bool (Object::*)(const StringName&, Variant&) const)           \
              & m_class::_get;                                                  \
     }                                                                          \
-    bool _getv(const StringName& p_name, Variant& r_ret) const override {      \
-        if (m_class::_get_get() != m_inherits::_get_get()) {                   \
-            if (_get(p_name, r_ret))                                           \
-                return true;                                                   \
-        }                                                                      \
-        return m_inherits::_getv(p_name, r_ret);                               \
-    }                                                                          \
-    _FORCE_INLINE_ bool (Object::* _get_set() const)(                          \
-        const StringName& p_name,                                              \
-        const Variant& p_property                                              \
-    ) {                                                                        \
+    _FORCE_INLINE_ bool (Object::* _get_set()                                  \
+                             const)(const StringName&, const Variant&) {       \
         return (bool (Object::*)(const StringName&, const Variant&))           \
              & m_class::_set;                                                  \
     }                                                                          \
-    bool _setv(const StringName& p_name, const Variant& p_property) override { \
-        if (m_inherits::_setv(p_name, p_property))                             \
-            return true;                                                       \
-        if (m_class::_get_set() != m_inherits::_get_set()) {                   \
-            return _set(p_name, p_property);                                   \
-        }                                                                      \
-        return false;                                                          \
-    }                                                                          \
     _FORCE_INLINE_ void (Object::* _get_get_property_list()                    \
-                             const)(List<PropertyInfo> * p_list) const {       \
+                             const)(List<PropertyInfo>*) const {               \
         return (void (Object::*)(List<PropertyInfo>*) const)                   \
              & m_class::_get_property_list;                                    \
     }                                                                          \
-    void _get_property_listv(List<PropertyInfo>* p_list, bool p_reversed)      \
+    _FORCE_INLINE_ void (Object::* _get_notification() const)(int) {           \
+        return (void (Object::*)(int)) & m_class::_notification;               \
+    }                                                                          \
+    bool _getv(const StringName& property_name, Variant& return_value)         \
         const override {                                                       \
-        if (!p_reversed) {                                                     \
-            m_inherits::_get_property_listv(p_list, p_reversed);               \
+        if (m_class::_get_get() != m_inherits::_get_get()) {                   \
+            return _get(property_name, return_value);                          \
         }                                                                      \
-        p_list->push_back(PropertyInfo(                                        \
+        return m_inherits::_getv(property_name, return_value);                 \
+    }                                                                          \
+    bool _setv(const StringName& property_name, const Variant& value)          \
+        override {                                                             \
+        if (m_class::_get_set() != m_inherits::_get_set()) {                   \
+            return _set(property_name, value);                                 \
+        }                                                                      \
+        return m_inherits::_setv(property_name, value);                        \
+    }                                                                          \
+    void _get_property_listv(List<PropertyInfo>* property_list, bool reversed) \
+        const override {                                                       \
+        if (!reversed) {                                                       \
+            m_inherits::_get_property_listv(property_list, reversed);          \
+        }                                                                      \
+        property_list->push_back(PropertyInfo(                                 \
             Variant::NIL,                                                      \
             get_class_static(),                                                \
             PROPERTY_HINT_NONE,                                                \
@@ -140,31 +126,34 @@ protected:                                                                     \
             PROPERTY_USAGE_CATEGORY                                            \
         ));                                                                    \
         if (!_is_gpl_reversed())                                               \
-            ClassDB::get_property_list(#m_class, p_list, true, this);          \
+            ClassDB::get_property_list(#m_class, property_list, true, this);   \
         if (m_class::_get_get_property_list()                                  \
             != m_inherits::_get_get_property_list()) {                         \
-            _get_property_list(p_list);                                        \
+            _get_property_list(property_list);                                 \
         }                                                                      \
         if (_is_gpl_reversed())                                                \
-            ClassDB::get_property_list(#m_class, p_list, true, this);          \
-        if (p_reversed) {                                                      \
-            m_inherits::_get_property_listv(p_list, p_reversed);               \
+            ClassDB::get_property_list(#m_class, property_list, true, this);   \
+        if (reversed) {                                                        \
+            m_inherits::_get_property_listv(property_list, reversed);          \
         }                                                                      \
     }                                                                          \
-    _FORCE_INLINE_ void (Object::* _get_notification() const)(int) {           \
-        return (void (Object::*)(int)) & m_class::_notification;               \
-    }                                                                          \
-    void _notificationv(int p_notification, bool p_reversed) override {        \
-        if (!p_reversed)                                                       \
-            m_inherits::_notificationv(p_notification, p_reversed);            \
+    void _notificationv(int p_notification, bool reversed) override {          \
+        if (!reversed)                                                         \
+            m_inherits::_notificationv(p_notification, reversed);              \
         if (m_class::_get_notification() != m_inherits::_get_notification()) { \
             _notification(p_notification);                                     \
         }                                                                      \
-        if (p_reversed)                                                        \
-            m_inherits::_notificationv(p_notification, p_reversed);            \
+        if (reversed)                                                          \
+            m_inherits::_notificationv(p_notification, reversed);              \
+    }                                                                          \
+    void _initialize_classv() override {                                       \
+        initialize_class();                                                    \
     }                                                                          \
                                                                                \
-private:
+private:                                                                       \
+    void operator=(const m_class&) = delete;                                   \
+    mutable StringName _class_name;
+// End #define REBEL_OBJECT
 
 #define OBJ_SAVE_TYPE(m_class)                                                 \
                                                                                \
@@ -174,6 +163,7 @@ public:                                                                        \
     }                                                                          \
                                                                                \
 private:
+// End #define OBJ_SAVE_TYPE
 
 class ScriptInstance;
 class ObjectRC;
