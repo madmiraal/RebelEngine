@@ -26,7 +26,7 @@ jobs:
 
           # macOS builds
           - name: macOS Rebel Editor
-            os: macos-15
+            os: macos-latest
             artifact: rebel-macos
             build-options: dev=yes
 
@@ -43,6 +43,11 @@ jobs:
 
           - name: Windows Rebel Editor on Linux
             os: ubuntu-24.04
+            artifact: rebel-windows-linux
+            build-options: platform=windows dev=yes
+
+          - name: Windows Rebel Editor on macOS
+            os: macos-latest
             artifact: rebel-windows-linux
             build-options: platform=windows dev=yes
 
