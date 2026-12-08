@@ -52,6 +52,9 @@ if env["builtin_embree"]:
             build_command.append("--verbose")
 
         # Build the library using CMake.
+        print("Working directory:", library_path)
+        print("CMake configure:", configure_command)
+        print("CMake build:", build_command)
         subprocess.run(configure_command, cwd=library_path)
         subprocess.run(build_command, cwd=library_path)
 
@@ -95,6 +98,11 @@ if env["builtin_embree"]:
         "sys",
         "math",
     ]
+    if env["platform"] == "macos":
+        #  Embree static library with multiple ISAs is not supported with AppleClang >= 9.0.
+        embree_libraries = [
+            "embree4",
+        ]
     embree_sources = get_source_files(embree_path)
     embree_targets = []
     for embree_library in embree_libraries:
@@ -112,10 +120,16 @@ if env["builtin_embree"]:
             "-DCMAKE_BUILD_TYPE=Release",
             "-DEMBREE_STATIC_LIB=ON",
             "-DEMBREE_TASKING_SYSTEM=INTERNAL",
-            "-DEMBREE_MAX_ISA=AVX2",
             "-DEMBREE_TUTORIALS=OFF",
         ]
     )
+    if not env["platform"] == "macos":
+        embree_env.Append(CMAKE_OPTIONS=["-DEMBREE_MAX_ISA=AVX2"])
+    else:  ## env["platform"] == "macos":
+        #  Embree static library with multiple ISAs is not supported with AppleClang >= 9.0.
+        embree_env.Append(
+            CMAKE_OPTIONS=["-DEMBREE_MAX_ISA=NONE", "-DEMBREE_ISA_SSE2=ON"]
+        )
     if env["platform"] == "windows" and os.name == "nt" and not env["use_mingw"]:
         # Use MSVC static runtime library.
         embree_env.Append(CMAKE_OPTIONS=["-DEMBREE_STATIC_RUNTIME=ON"])
