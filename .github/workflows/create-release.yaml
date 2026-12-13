@@ -1,5 +1,6 @@
 name: Create Release
 on:
+  push:
   workflow_dispatch:
   schedule:
     # Create nightly development release every day at midnight.
@@ -9,7 +10,7 @@ jobs:
   builds:
     name: ${{ matrix.name }}
     # Don't run nightly scheduled release on forks.
-    if: github.event_name != 'schedule' || github.repository == 'RebelToolbox/RebelEngine'
+    if: github.event_name != 'schedule' || github.repository == 'madmiraal/RebelEngine'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
