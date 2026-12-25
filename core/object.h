@@ -123,14 +123,11 @@ protected:                                                                     \
             String(),                                                          \
             PROPERTY_USAGE_CATEGORY                                            \
         ));                                                                    \
-        if (!_is_gpl_reversed())                                               \
-            ClassDB::get_property_list(#m_class, property_list, true, this);   \
+        ClassDB::get_property_list(#m_class, property_list, true, this);       \
         if (m_class::_get_get_property_list()                                  \
             != m_parent::_get_get_property_list()) {                           \
             _get_property_list(property_list);                                 \
         }                                                                      \
-        if (_is_gpl_reversed())                                                \
-            ClassDB::get_property_list(#m_class, property_list, true, this);   \
         if (reversed) {                                                        \
             m_parent::_get_property_listv(property_list, reversed);            \
         }                                                                      \
@@ -404,10 +401,6 @@ public:
     }
 
     ObjectRC* _use_rc();
-
-    bool _is_gpl_reversed() const {
-        return false;
-    }
 
     ObjectID get_instance_id() const {
         return _instance_id;
