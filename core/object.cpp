@@ -456,10 +456,6 @@ void Object::_postinitialize() {
     notification(NOTIFICATION_POSTINITIALIZE);
 }
 
-void Object::get_valid_parents_static(List<String>* p_parents) {}
-
-void Object::_get_valid_parents_static(List<String>* p_parents) {}
-
 void Object::set(
     const StringName& p_name,
     const Variant& p_value,

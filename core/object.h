@@ -41,13 +41,6 @@ public:                                                                        \
     static String get_parent_class_static() {                                  \
         return m_parent::get_class_static();                                   \
     }                                                                          \
-    static void get_valid_parents_static(List<String>* parents) {              \
-        if (m_class::_get_valid_parents_static                                 \
-            != m_parent::_get_valid_parents_static) {                          \
-            m_class::_get_valid_parents_static(parents);                       \
-        }                                                                      \
-        m_parent::get_valid_parents_static(parents);                           \
-    }                                                                          \
     static void get_inheritance_list_static(List<String>* inheritance_list) {  \
         m_parent::get_inheritance_list_static(inheritance_list);               \
         inheritance_list->push_back(String(#m_class));                         \
@@ -336,9 +329,6 @@ protected:
     void (Object::* _get_notification() const)(int) {
         return &Object::_notification;
     }
-
-    static void get_valid_parents_static(List<String>* p_parents);
-    static void _get_valid_parents_static(List<String>* p_parents);
 
     void cancel_delete();
 
