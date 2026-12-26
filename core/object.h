@@ -20,7 +20,7 @@
 
 #include <atomic>
 
-#define REBEL_OBJECT(m_class, m_inherits)                                      \
+#define REBEL_OBJECT(m_class, m_parent)                                        \
     friend class ClassDB;                                                      \
                                                                                \
 public:                                                                        \
@@ -36,10 +36,10 @@ public:                                                                        \
         return &_class_name;                                                   \
     }                                                                          \
     static String inherits_static() {                                          \
-        return String(#m_inherits);                                            \
+        return String(#m_parent);                                              \
     }                                                                          \
     static _FORCE_INLINE_ String get_parent_class_static() {                   \
-        return m_inherits::get_class_static();                                 \
+        return m_parent::get_class_static();                                   \
     }                                                                          \
     static void get_valid_parents_static(List<String>* parents) {              \
         if (m_class::_get_valid_parents_static                                 \
@@ -49,7 +49,7 @@ public:                                                                        \
         m_inherits::get_valid_parents_static(parents);                         \
     }                                                                          \
     static void get_inheritance_list_static(List<String>* inheritance_list) {  \
-        m_inherits::get_inheritance_list_static(inheritance_list);             \
+        m_parent::get_inheritance_list_static(inheritance_list);               \
         inheritance_list->push_back(String(#m_class));                         \
     }                                                                          \
     static _FORCE_INLINE_ void* get_class_ptr_static() {                       \
@@ -58,21 +58,21 @@ public:                                                                        \
     }                                                                          \
     bool is_class(const String& class_name) const override {                   \
         if (class_name != (#m_class))                                          \
-            return m_inherits::is_class(class_name);                           \
+            return m_parent::is_class(class_name);                             \
         return true;                                                           \
     }                                                                          \
     bool is_class_ptr(void* pointer) const override {                          \
         if (pointer != get_class_ptr_static())                                 \
-            return m_inherits::is_class_ptr(pointer);                          \
+            return m_parent::is_class_ptr(pointer);                            \
         return true;                                                           \
     }                                                                          \
     static void initialize_class() {                                           \
         static bool initialized = false;                                       \
         if (initialized)                                                       \
             return;                                                            \
-        m_inherits::initialize_class();                                        \
+        m_parent::initialize_class();                                          \
         ClassDB::_add_class<m_class>();                                        \
-        if (m_class::_get_bind_methods() != m_inherits::_get_bind_methods())   \
+        if (m_class::_get_bind_methods() != m_parent::_get_bind_methods())     \
             _bind_methods();                                                   \
         initialized = true;                                                    \
     }                                                                          \
@@ -101,22 +101,22 @@ protected:                                                                     \
     }                                                                          \
     bool _getv(const StringName& property_name, Variant& return_value)         \
         const override {                                                       \
-        if (m_class::_get_get() != m_inherits::_get_get()) {                   \
+        if (m_class::_get_get() != m_parent::_get_get()) {                     \
             return _get(property_name, return_value);                          \
         }                                                                      \
-        return m_inherits::_getv(property_name, return_value);                 \
+        return m_parent::_getv(property_name, return_value);                   \
     }                                                                          \
     bool _setv(const StringName& property_name, const Variant& value)          \
         override {                                                             \
-        if (m_class::_get_set() != m_inherits::_get_set()) {                   \
+        if (m_class::_get_set() != m_parent::_get_set()) {                     \
             return _set(property_name, value);                                 \
         }                                                                      \
-        return m_inherits::_setv(property_name, value);                        \
+        return m_parent::_setv(property_name, value);                          \
     }                                                                          \
     void _get_property_listv(List<PropertyInfo>* property_list, bool reversed) \
         const override {                                                       \
         if (!reversed) {                                                       \
-            m_inherits::_get_property_listv(property_list, reversed);          \
+            m_parent::_get_property_listv(property_list, reversed);            \
         }                                                                      \
         property_list->push_back(PropertyInfo(                                 \
             Variant::NIL,                                                      \
@@ -128,23 +128,23 @@ protected:                                                                     \
         if (!_is_gpl_reversed())                                               \
             ClassDB::get_property_list(#m_class, property_list, true, this);   \
         if (m_class::_get_get_property_list()                                  \
-            != m_inherits::_get_get_property_list()) {                         \
+            != m_parent::_get_get_property_list()) {                           \
             _get_property_list(property_list);                                 \
         }                                                                      \
         if (_is_gpl_reversed())                                                \
             ClassDB::get_property_list(#m_class, property_list, true, this);   \
         if (reversed) {                                                        \
-            m_inherits::_get_property_listv(property_list, reversed);          \
+            m_parent::_get_property_listv(property_list, reversed);            \
         }                                                                      \
     }                                                                          \
     void _notificationv(int p_notification, bool reversed) override {          \
         if (!reversed)                                                         \
-            m_inherits::_notificationv(p_notification, reversed);              \
-        if (m_class::_get_notification() != m_inherits::_get_notification()) { \
+            m_parent::_notificationv(p_notification, reversed);                \
+        if (m_class::_get_notification() != m_parent::_get_notification()) {   \
             _notification(p_notification);                                     \
         }                                                                      \
         if (reversed)                                                          \
-            m_inherits::_notificationv(p_notification, reversed);              \
+            m_parent::_notificationv(p_notification, reversed);                \
     }                                                                          \
     void _initialize_classv() override {                                       \
         initialize_class();                                                    \
