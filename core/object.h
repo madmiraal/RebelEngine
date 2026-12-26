@@ -35,9 +35,6 @@ public:                                                                        \
             _class_name = get_class_static();                                  \
         return &_class_name;                                                   \
     }                                                                          \
-    static String inherits_static() {                                          \
-        return String(#m_parent);                                              \
-    }                                                                          \
     static String get_parent_class_static() {                                  \
         return m_parent::get_class_static();                                   \
     }                                                                          \
