@@ -25,7 +25,7 @@
                                                                                \
 public:                                                                        \
     String get_class() const override {                                        \
-        return String(#m_class);                                               \
+        return get_class_static();                                             \
     }                                                                          \
     static String get_class_static() {                                         \
         return String(#m_class);                                               \
