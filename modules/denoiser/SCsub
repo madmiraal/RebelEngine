@@ -127,7 +127,7 @@ env_third_party.CommandNoCache(
 
 module_obj = []
 
-env_oidn.add_source_files(module_obj, "denoise_wrapper.cpp")
+env_oidn.add_source_files(module_obj, "oidn_wrapper.cpp")
 env_modules.add_source_files(
     module_obj, ["register_types.cpp", "lightmap_denoiser.cpp"]
 )

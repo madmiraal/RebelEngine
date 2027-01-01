@@ -12,8 +12,8 @@
 
 struct OIDNDeviceImpl;
 
-class LightmapDenoiserOIDN : public LightmapDenoiser {
-    GDCLASS(LightmapDenoiserOIDN, LightmapDenoiser);
+class OIDNLightmapDenoiser : public LightmapDenoiser {
+    GDCLASS(OIDNLightmapDenoiser, LightmapDenoiser);
 
 protected:
     void* device = nullptr;
@@ -25,8 +25,8 @@ public:
 
     static void make_default_denoiser();
 
-    LightmapDenoiserOIDN();
-    ~LightmapDenoiserOIDN() override;
+    OIDNLightmapDenoiser();
+    ~OIDNLightmapDenoiser() override;
 };
 
 #endif // LIGHTMAP_DENOISER_H

@@ -4,13 +4,10 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "register_types.h"
+#ifndef DENOISER_REGISTER_TYPES_H
+#define DENOISER_REGISTER_TYPES_H
 
-#include "core/engine.h"
-#include "lightmap_denoiser.h"
+void register_denoiser_types();
+void unregister_denoiser_types();
 
-void register_denoise_types() {
-    LightmapDenoiserOIDN::make_default_denoiser();
-}
-
-void unregister_denoise_types() {}
+#endif // DENOISER_REGISTER_TYPES_H

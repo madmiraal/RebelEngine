@@ -4,9 +4,8 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "denoise_wrapper.h"
+#include "oidn_wrapper.h"
 
-#include "core/os/memory.h"
 #include "third-party/oidn/include/OpenImageDenoise/oidn.h"
 
 #include <stdio.h>

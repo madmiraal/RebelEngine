@@ -6,17 +6,17 @@
 
 #include "lightmap_denoiser.h"
 
-#include "denoise_wrapper.h"
+#include "oidn_wrapper.h"
 
-LightmapDenoiser* LightmapDenoiserOIDN::create_oidn_denoiser() {
-    return memnew(LightmapDenoiserOIDN);
+LightmapDenoiser* OIDNLightmapDenoiser::create_oidn_denoiser() {
+    return memnew(OIDNLightmapDenoiser);
 }
 
-void LightmapDenoiserOIDN::make_default_denoiser() {
+void OIDNLightmapDenoiser::make_default_denoiser() {
     create_function = create_oidn_denoiser;
 }
 
-Ref<Image> LightmapDenoiserOIDN::denoise_image(const Ref<Image>& p_image) {
+Ref<Image> OIDNLightmapDenoiser::denoise_image(const Ref<Image>& p_image) {
     Ref<Image> img = p_image->duplicate();
 
     img->convert(Image::FORMAT_RGBF);
@@ -44,10 +44,10 @@ Ref<Image> LightmapDenoiserOIDN::denoise_image(const Ref<Image>& p_image) {
     return img;
 }
 
-LightmapDenoiserOIDN::LightmapDenoiserOIDN() {
+OIDNLightmapDenoiser::OIDNLightmapDenoiser() {
     device = oidn_denoiser_init();
 }
 
-LightmapDenoiserOIDN::~LightmapDenoiserOIDN() {
+OIDNLightmapDenoiser::~OIDNLightmapDenoiser() {
     oidn_denoiser_finish(device);
 }
