@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "lightmapper_cpu.h"
+#include "light_mapper.h"
 
 #include "core/math/geometry.h"
 #include "core/os/os.h"
@@ -16,7 +16,7 @@
 #include "editor/editor_settings.h"
 #endif
 
-Error LightmapperCPU::_layout_atlas(
+Error CPULightMapper::_layout_atlas(
     int p_max_size,
     Vector2i* r_atlas_size,
     int* r_atlas_slices
@@ -217,7 +217,7 @@ Error LightmapperCPU::_layout_atlas(
     return OK;
 }
 
-void LightmapperCPU::_thread_func_callback(void* p_thread_data) {
+void CPULightMapper::_thread_func_callback(void* p_thread_data) {
     ThreadData* thread_data = reinterpret_cast<ThreadData*>(p_thread_data);
 #ifdef TOOLS_ENABLED
     const int num_threads =
@@ -228,13 +228,13 @@ void LightmapperCPU::_thread_func_callback(void* p_thread_data) {
     thread_process_array(
         thread_data->count,
         thread_data->instance,
-        &LightmapperCPU::_thread_func_wrapper,
+        &CPULightMapper::_thread_func_wrapper,
         thread_data,
         num_threads
     );
 }
 
-void LightmapperCPU::_thread_func_wrapper(
+void CPULightMapper::_thread_func_wrapper(
     uint32_t p_idx,
     ThreadData* p_thread_data
 ) {
@@ -250,7 +250,7 @@ void LightmapperCPU::_thread_func_wrapper(
     thread_progress++;
 }
 
-bool LightmapperCPU::_parallel_run(
+bool CPULightMapper::_parallel_run(
     int p_count,
     const String& p_description,
     BakeThreadFunc p_thread_func,
@@ -320,7 +320,7 @@ bool LightmapperCPU::_parallel_run(
     return cancelled;
 }
 
-void LightmapperCPU::_generate_buffer(uint32_t p_idx, void* p_unused) {
+void CPULightMapper::_generate_buffer(uint32_t p_idx, void* p_unused) {
     const Size2i& size = mesh_instances[p_idx].size;
 
     int buffer_size = size.x * size.y;
@@ -387,7 +387,7 @@ void LightmapperCPU::_generate_buffer(uint32_t p_idx, void* p_unused) {
     }
 }
 
-Ref<Image> LightmapperCPU::_init_bake_texture(
+Ref<Image> CPULightMapper::_init_bake_texture(
     const MeshData::TextureDef& p_texture_def,
     const Map<RID, Ref<Image>>& p_tex_cache,
     Image::Format p_default_format
@@ -414,7 +414,7 @@ Ref<Image> LightmapperCPU::_init_bake_texture(
     return ret;
 }
 
-Color LightmapperCPU::_bilinear_sample(
+Color CPULightMapper::_bilinear_sample(
     const Ref<Image>& p_img,
     const Vector2& p_uv,
     bool p_clamp_x,
@@ -458,7 +458,7 @@ Color LightmapperCPU::_bilinear_sample(
     return c;
 }
 
-Vector3 LightmapperCPU::_fix_sample_position(
+Vector3 CPULightMapper::_fix_sample_position(
     const Vector3& p_position,
     const Vector3& p_texel_center,
     const Vector3& p_normal,
@@ -507,7 +507,7 @@ Vector3 LightmapperCPU::_fix_sample_position(
     return corrected;
 }
 
-void LightmapperCPU::_plot_triangle(
+void CPULightMapper::_plot_triangle(
     const Vector2* p_vertices,
     const Vector3* p_positions,
     const Vector3* p_normals,
@@ -905,7 +905,7 @@ _ALWAYS_INLINE_ float uniform_rand() {
     return float(state) / float(UINT32_MAX);
 }
 
-float LightmapperCPU::_get_omni_attenuation(
+float CPULightMapper::_get_omni_attenuation(
     float distance,
     float inv_range,
     float decay
@@ -918,7 +918,7 @@ float LightmapperCPU::_get_omni_attenuation(
     return nd * powf(MAX(distance, 0.0001f), -decay);
 }
 
-void LightmapperCPU::_compute_direct_light(uint32_t p_idx, void* r_lightmap) {
+void CPULightMapper::_compute_direct_light(uint32_t p_idx, void* r_lightmap) {
     LightmapTexel* lightmap = (LightmapTexel*)r_lightmap;
     for (unsigned int i = 0; i < lights.size(); ++i) {
         const Light& light   = lights[i];
@@ -1085,7 +1085,7 @@ void LightmapperCPU::_compute_direct_light(uint32_t p_idx, void* r_lightmap) {
     }
 }
 
-void LightmapperCPU::_compute_indirect_light(uint32_t p_idx, void* r_lightmap) {
+void CPULightMapper::_compute_indirect_light(uint32_t p_idx, void* r_lightmap) {
     LightmapTexel* lightmap = (LightmapTexel*)r_lightmap;
     LightmapTexel& texel    = lightmap[p_idx];
 
@@ -1208,7 +1208,7 @@ void LightmapperCPU::_compute_indirect_light(uint32_t p_idx, void* r_lightmap) {
     texel.output_light += accum / parameters.samples;
 }
 
-void LightmapperCPU::_post_process(uint32_t p_idx, void* r_output) {
+void CPULightMapper::_post_process(uint32_t p_idx, void* r_output) {
     const MeshInstance& mesh = mesh_instances[p_idx];
 
     if (!mesh.generate_lightmap) {
@@ -1304,7 +1304,7 @@ void LightmapperCPU::_post_process(uint32_t p_idx, void* r_output) {
     indices.clear();
 }
 
-void LightmapperCPU::_compute_seams(
+void CPULightMapper::_compute_seams(
     const MeshInstance& p_mesh,
     LocalVector<UVSeam>& r_seams
 ) {
@@ -1411,7 +1411,7 @@ void LightmapperCPU::_compute_seams(
     }
 }
 
-void LightmapperCPU::_fix_seams(
+void CPULightMapper::_fix_seams(
     const LocalVector<UVSeam>& p_seams,
     Vector3* r_lightmap,
     Vector2i p_size
@@ -1453,7 +1453,7 @@ void LightmapperCPU::_fix_seams(
     }
 }
 
-void LightmapperCPU::_fix_seam(
+void CPULightMapper::_fix_seam(
     const Vector2& p_pos0,
     const Vector2& p_pos1,
     const Vector2& p_uv0,
@@ -1537,7 +1537,7 @@ void LightmapperCPU::_fix_seam(
     }
 }
 
-void LightmapperCPU::_dilate_lightmap(
+void CPULightMapper::_dilate_lightmap(
     Vector3* r_lightmap,
     const LocalVector<int> p_indices,
     Vector2i p_size,
@@ -1586,7 +1586,7 @@ void LightmapperCPU::_dilate_lightmap(
     }
 }
 
-void LightmapperCPU::_blit_lightmap(
+void CPULightMapper::_blit_lightmap(
     const Vector<Vector3>& p_src,
     const Vector2i& p_size,
     Ref<Image>& p_dst,
@@ -1648,7 +1648,7 @@ void LightmapperCPU::_blit_lightmap(
     p_dst->unlock();
 }
 
-LightmapperCPU::BakeError LightmapperCPU::bake(
+CPULightMapper::BakeError CPULightMapper::bake(
     BakeQuality p_quality,
     bool p_use_denoiser,
     int p_bounces,
@@ -1688,22 +1688,22 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
     switch (p_quality) {
         case BAKE_QUALITY_LOW: {
             parameters.samples = GLOBAL_GET(
-                "rendering/cpu_lightmapper/quality/low_quality_ray_count"
+                "rendering/cpu_light_mapper/quality/low_quality_ray_count"
             );
         } break;
         case BAKE_QUALITY_MEDIUM: {
             parameters.samples = GLOBAL_GET(
-                "rendering/cpu_lightmapper/quality/medium_quality_ray_count"
+                "rendering/cpu_light_mapper/quality/medium_quality_ray_count"
             );
         } break;
         case BAKE_QUALITY_HIGH: {
             parameters.samples = GLOBAL_GET(
-                "rendering/cpu_lightmapper/quality/high_quality_ray_count"
+                "rendering/cpu_light_mapper/quality/high_quality_ray_count"
             );
         } break;
         case BAKE_QUALITY_ULTRA: {
             parameters.samples = GLOBAL_GET(
-                "rendering/cpu_lightmapper/quality/ultra_quality_ray_count"
+                "rendering/cpu_light_mapper/quality/ultra_quality_ray_count"
             );
         } break;
     }
@@ -1777,7 +1777,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
     if (_parallel_run(
             mesh_instances.size(),
             "Rasterizing meshes",
-            &LightmapperCPU::_generate_buffer,
+            &CPULightMapper::_generate_buffer,
             nullptr,
             p_substep_function
         )) {
@@ -1839,7 +1839,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         if (_parallel_run(
                 scene_lightmaps[i].size(),
                 "Computing direct light",
-                &LightmapperCPU::_compute_direct_light,
+                &CPULightMapper::_compute_direct_light,
                 scene_lightmaps[i].ptr(),
                 p_substep_function
             )) {
@@ -1886,7 +1886,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
             if (_parallel_run(
                     scene_lightmaps[i].size(),
                     "Computing indirect light",
-                    &LightmapperCPU::_compute_indirect_light,
+                    &CPULightMapper::_compute_indirect_light,
                     scene_lightmaps[i].ptr(),
                     p_substep_function
                 )) {
@@ -1926,7 +1926,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
     if (_parallel_run(
             mesh_instances.size(),
             "Denoise & fix seams",
-            &LightmapperCPU::_post_process,
+            &CPULightMapper::_post_process,
             lightmaps_data.ptr(),
             p_substep_function
         )) {
@@ -2028,25 +2028,25 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
     return BAKE_OK;
 }
 
-int LightmapperCPU::get_bake_texture_count() const {
+int CPULightMapper::get_bake_texture_count() const {
     return bake_textures.size();
 }
 
-Ref<Image> LightmapperCPU::get_bake_texture(int p_index) const {
+Ref<Image> CPULightMapper::get_bake_texture(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, (int)bake_textures.size(), Ref<Image>());
     return bake_textures[p_index];
 }
 
-int LightmapperCPU::get_bake_mesh_count() const {
+int CPULightMapper::get_bake_mesh_count() const {
     return mesh_instances.size();
 }
 
-Variant LightmapperCPU::get_bake_mesh_userdata(int p_index) const {
+Variant CPULightMapper::get_bake_mesh_userdata(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, (int)mesh_instances.size(), Variant());
     return mesh_instances[p_index].data.userdata;
 }
 
-Rect2 LightmapperCPU::get_bake_mesh_uv_scale(int p_index) const {
+Rect2 CPULightMapper::get_bake_mesh_uv_scale(int p_index) const {
     ERR_FAIL_COND_V(bake_textures.size() == 0, Rect2());
     Rect2 uv_ofs;
     Vector2 atlas_size =
@@ -2056,12 +2056,12 @@ Rect2 LightmapperCPU::get_bake_mesh_uv_scale(int p_index) const {
     return uv_ofs;
 }
 
-int LightmapperCPU::get_bake_mesh_texture_slice(int p_index) const {
+int CPULightMapper::get_bake_mesh_texture_slice(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, (int)mesh_instances.size(), Variant());
     return mesh_instances[p_index].slice;
 }
 
-void LightmapperCPU::add_albedo_texture(Ref<Texture> p_texture) {
+void CPULightMapper::add_albedo_texture(Ref<Texture> p_texture) {
     if (p_texture.is_null()) {
         return;
     }
@@ -2086,7 +2086,7 @@ void LightmapperCPU::add_albedo_texture(Ref<Texture> p_texture) {
     albedo_textures.insert(texture_rid, texture_data);
 }
 
-void LightmapperCPU::add_emission_texture(Ref<Texture> p_texture) {
+void CPULightMapper::add_emission_texture(Ref<Texture> p_texture) {
     if (p_texture.is_null()) {
         return;
     }
@@ -2111,7 +2111,7 @@ void LightmapperCPU::add_emission_texture(Ref<Texture> p_texture) {
     emission_textures.insert(texture_rid, texture_data);
 }
 
-void LightmapperCPU::add_mesh(const MeshData& p_mesh, Vector2i p_size) {
+void CPULightMapper::add_mesh(const MeshData& p_mesh, Vector2i p_size) {
     ERR_FAIL_COND(p_mesh.points.size() == 0);
     ERR_FAIL_COND(p_mesh.points.size() != p_mesh.uv2.size());
     ERR_FAIL_COND(p_mesh.points.size() != p_mesh.normal.size());
@@ -2142,7 +2142,7 @@ void LightmapperCPU::add_mesh(const MeshData& p_mesh, Vector2i p_size) {
     mesh_instances.push_back(mi);
 }
 
-void LightmapperCPU::add_directional_light(
+void CPULightMapper::add_directional_light(
     bool p_bake_direct,
     const Vector3& p_direction,
     const Color& p_color,
@@ -2161,7 +2161,7 @@ void LightmapperCPU::add_directional_light(
     lights.push_back(l);
 }
 
-void LightmapperCPU::add_omni_light(
+void CPULightMapper::add_omni_light(
     bool p_bake_direct,
     const Vector3& p_position,
     const Color& p_color,
@@ -2184,7 +2184,7 @@ void LightmapperCPU::add_omni_light(
     lights.push_back(l);
 }
 
-void LightmapperCPU::add_spot_light(
+void CPULightMapper::add_spot_light(
     bool p_bake_direct,
     const Vector3& p_position,
     const Vector3 p_direction,
@@ -2213,7 +2213,7 @@ void LightmapperCPU::add_spot_light(
     lights.push_back(l);
 }
 
-LightmapperCPU::LightmapperCPU() {
+CPULightMapper::CPULightMapper() {
     thread_progress  = 0;
     thread_cancelled = false;
 }

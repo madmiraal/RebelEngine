@@ -8,7 +8,7 @@
 #define LIGHTMAP_RAY_TRACER_H
 
 #include "core/object.h"
-#include "scene/3d/lightmapper.h"
+#include "scene/3d/lightmap.h"
 #include "scene/resources/mesh.h"
 
 #include <embree4/rtcore.h>

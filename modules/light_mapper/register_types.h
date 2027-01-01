@@ -4,10 +4,10 @@
 //
 // SPDX-License-Identifier: MIT
 
-#ifndef LIGHTMAPPER_CPU_REGISTER_TYPES_H
-#define LIGHTMAPPER_CPU_REGISTER_TYPES_H
+#ifndef LIGHT_MAPPER_REGISTER_TYPES_H
+#define LIGHT_MAPPER_REGISTER_TYPES_H
 
-void register_lightmapper_cpu_types();
-void unregister_lightmapper_cpu_types();
+void register_light_mapper_types();
+void unregister_light_mapper_types();
 
-#endif // LIGHTMAPPER_CPU_REGISTER_TYPES_H
+#endif // LIGHT_MAPPER_REGISTER_TYPES_H

@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "lightmapper.h"
+#include "lightmap.h"
 
 LightmapDenoiser* (*LightmapDenoiser::create_function)() = nullptr;
 
@@ -24,12 +24,12 @@ Ref<LightmapRayTracer> LightmapRayTracer::create() {
     return Ref<LightmapRayTracer>();
 }
 
-Lightmapper::CreateFunc Lightmapper::create_custom = nullptr;
-Lightmapper::CreateFunc Lightmapper::create_gpu    = nullptr;
-Lightmapper::CreateFunc Lightmapper::create_cpu    = nullptr;
+LightMapper::CreateFunc LightMapper::create_custom = nullptr;
+LightMapper::CreateFunc LightMapper::create_gpu    = nullptr;
+LightMapper::CreateFunc LightMapper::create_cpu    = nullptr;
 
-Ref<Lightmapper> Lightmapper::create() {
-    Lightmapper* lm = nullptr;
+Ref<LightMapper> LightMapper::create() {
+    LightMapper* lm = nullptr;
     if (create_custom) {
         lm = create_custom();
     }
@@ -42,10 +42,10 @@ Ref<Lightmapper> Lightmapper::create() {
         lm = create_cpu();
     }
     if (!lm) {
-        return Ref<Lightmapper>();
+        return Ref<LightMapper>();
     } else {
-        return Ref<Lightmapper>(lm);
+        return Ref<LightMapper>(lm);
     }
 }
 
-Lightmapper::Lightmapper() {}
+LightMapper::LightMapper() {}

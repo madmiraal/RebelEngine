@@ -10,7 +10,7 @@
 #include "core/local_vector.h"
 #include "multimesh_instance.h"
 #include "scene/3d/light.h"
-#include "scene/3d/lightmapper.h"
+#include "scene/3d/lightmap.h"
 #include "scene/3d/visual_instance.h"
 
 class BakedLightmapData : public Resource {
@@ -116,7 +116,7 @@ public:
     };
 
     struct BakeStepUD {
-        Lightmapper::BakeStepFunc func;
+        LightMapper::BakeStepFunc func;
         void* ud;
         float from_percent;
         float to_percent;
@@ -172,7 +172,7 @@ private:
 
     void _get_material_images(
         const MeshesFound& p_found_mesh,
-        Lightmapper::MeshData& r_mesh_data,
+        LightMapper::MeshData& r_mesh_data,
         Vector<Ref<Texture>>& r_albedo_textures,
         Vector<Ref<Texture>>& r_emission_textures
     );
@@ -203,9 +203,9 @@ protected:
     void _notification(int p_what);
 
 public:
-    static Lightmapper::BakeStepFunc bake_step_function;
-    static Lightmapper::BakeStepFunc bake_substep_function;
-    static Lightmapper::BakeEndFunc bake_end_function;
+    static LightMapper::BakeStepFunc bake_step_function;
+    static LightMapper::BakeStepFunc bake_substep_function;
+    static LightMapper::BakeEndFunc bake_end_function;
 
     void set_light_data(const Ref<BakedLightmapData>& p_data);
     Ref<BakedLightmapData> get_light_data() const;

@@ -8,14 +8,14 @@
 #define LIGHTMAPPER_CPU_H
 
 #include "core/local_vector.h"
-#include "scene/3d/lightmapper.h"
+#include "scene/3d/lightmap.h"
 #include "scene/resources/mesh.h"
 #include "scene/resources/surface_tool.h"
 
 #include <atomic>
 
-class LightmapperCPU : public Lightmapper {
-    GDCLASS(LightmapperCPU, Lightmapper)
+class CPULightMapper : public LightMapper {
+    GDCLASS(CPULightMapper, LightMapper)
 
     struct MeshInstance {
         MeshData data;
@@ -89,10 +89,10 @@ class LightmapperCPU : public Lightmapper {
 
     struct ThreadData;
 
-    typedef void (LightmapperCPU::*BakeThreadFunc)(uint32_t, void*);
+    typedef void (CPULightMapper::*BakeThreadFunc)(uint32_t, void*);
 
     struct ThreadData {
-        LightmapperCPU* instance;
+        CPULightMapper* instance;
         uint32_t count;
         BakeThreadFunc thread_func;
         void* userdata;
@@ -266,7 +266,7 @@ public:
     Rect2 get_bake_mesh_uv_scale(int p_index) const override;
     int get_bake_mesh_texture_slice(int p_index) const override;
 
-    LightmapperCPU();
+    CPULightMapper();
 };
 
 #endif // LIGHTMAPPER_CPU_H

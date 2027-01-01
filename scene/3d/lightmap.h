@@ -4,8 +4,8 @@
 //
 // SPDX-License-Identifier: MIT
 
-#ifndef LIGHTMAPPER_H
-#define LIGHTMAPPER_H
+#ifndef LIGHTMAP_H
+#define LIGHTMAP_H
 
 #include "scene/resources/mesh.h"
 
@@ -110,8 +110,8 @@ public:
     static Ref<LightmapRayTracer> create();
 };
 
-class Lightmapper : public Reference {
-    GDCLASS(Lightmapper, Reference)
+class LightMapper : public Reference {
+    GDCLASS(LightMapper, Reference)
 
 public:
     enum LightType {
@@ -136,7 +136,7 @@ public:
         BAKE_QUALITY_ULTRA,
     };
 
-    typedef Lightmapper* (*CreateFunc)();
+    typedef LightMapper* (*CreateFunc)();
 
     static CreateFunc create_custom;
     static CreateFunc create_gpu;
@@ -227,9 +227,9 @@ public:
     virtual Rect2 get_bake_mesh_uv_scale(int p_index) const    = 0;
     virtual int get_bake_mesh_texture_slice(int p_index) const = 0;
 
-    static Ref<Lightmapper> create();
+    static Ref<LightMapper> create();
 
-    Lightmapper();
+    LightMapper();
 };
 
-#endif // LIGHTMAPPER_H
+#endif // LIGHTMAP_H

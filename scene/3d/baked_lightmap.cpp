@@ -400,9 +400,9 @@ BakedLightmapData::~BakedLightmapData() {
 
 ///////////////////////////
 
-Lightmapper::BakeStepFunc BakedLightmap::bake_step_function;
-Lightmapper::BakeStepFunc BakedLightmap::bake_substep_function;
-Lightmapper::BakeEndFunc BakedLightmap::bake_end_function;
+LightMapper::BakeStepFunc BakedLightmap::bake_step_function;
+LightMapper::BakeStepFunc BakedLightmap::bake_substep_function;
+LightMapper::BakeEndFunc BakedLightmap::bake_end_function;
 
 Size2i BakedLightmap::_compute_lightmap_size(const MeshesFound& p_mesh) {
     double area    = 0;
@@ -621,7 +621,7 @@ void BakedLightmap::_find_meshes_and_lights(
 
 void BakedLightmap::_get_material_images(
     const MeshesFound& p_found_mesh,
-    Lightmapper::MeshData& r_mesh_data,
+    LightMapper::MeshData& r_mesh_data,
     Vector<Ref<Texture>>& r_albedo_textures,
     Vector<Ref<Texture>>& r_emission_textures
 ) {
@@ -665,7 +665,7 @@ void BakedLightmap::_get_material_images(
             }
         }
 
-        Lightmapper::MeshData::TextureDef albedo;
+        LightMapper::MeshData::TextureDef albedo;
         albedo.mul = albedo_mul;
         albedo.add = albedo_add;
 
@@ -676,7 +676,7 @@ void BakedLightmap::_get_material_images(
 
         r_mesh_data.albedo.push_back(albedo);
 
-        Lightmapper::MeshData::TextureDef emission;
+        LightMapper::MeshData::TextureDef emission;
         emission.mul = emission_mul;
         emission.add = emission_add;
 
@@ -830,7 +830,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
         }
     }
 
-    Ref<Lightmapper> lightmapper = Lightmapper::create();
+    Ref<LightMapper> lightmapper = LightMapper::create();
     if (lightmapper.is_null()) {
         bake_end_function(time_started);
         return BAKE_ERROR_NO_LIGHTMAPPER;
@@ -878,7 +878,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
         }
         lightmap_size *= mf.lightmap_scale;
 
-        Lightmapper::MeshData md;
+        LightMapper::MeshData md;
 
         {
             Dictionary d;
@@ -1100,8 +1100,8 @@ BakedLightmap::BakeError BakedLightmap::bake(
                        ? false
                        : generate_atlas;
 
-    Lightmapper::BakeError bake_err = lightmapper->bake(
-        Lightmapper::BakeQuality(bake_quality),
+    LightMapper::BakeError bake_err = lightmapper->bake(
+        LightMapper::BakeQuality(bake_quality),
         use_denoiser,
         bounces,
         bounce_indirect_energy,
@@ -1115,16 +1115,16 @@ BakedLightmap::BakeError BakedLightmap::bake(
         bake_substep_function
     );
 
-    if (bake_err != Lightmapper::BAKE_OK) {
+    if (bake_err != LightMapper::BAKE_OK) {
         bake_end_function(time_started);
         switch (bake_err) {
-            case Lightmapper::BAKE_ERROR_USER_ABORTED: {
+            case LightMapper::BAKE_ERROR_USER_ABORTED: {
                 return BAKE_ERROR_USER_ABORTED;
             }
-            case Lightmapper::BAKE_ERROR_LIGHTMAP_TOO_SMALL: {
+            case LightMapper::BAKE_ERROR_LIGHTMAP_TOO_SMALL: {
                 return BAKE_ERROR_LIGHTMAP_SIZE;
             }
-            case Lightmapper::BAKE_ERROR_NO_MESHES: {
+            case LightMapper::BAKE_ERROR_NO_MESHES: {
                 return BAKE_ERROR_NO_MESHES;
             }
             default: {

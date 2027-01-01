@@ -1,0 +1,10 @@
+#!/usr/bin/env python
+
+Import("env")
+Import("env_modules")
+
+env_light_mapper = env_modules.Clone()
+
+# Rebel source files
+env_light_mapper.Prepend(CPPPATH=["#third-party/embree/include"])
+env_light_mapper.add_source_files(env.modules_sources, "*.cpp")

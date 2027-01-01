@@ -8,7 +8,7 @@
 #define LIGHTMAP_DENOISER_H
 
 #include "core/class_db.h"
-#include "scene/3d/lightmapper.h"
+#include "scene/3d/lightmap.h"
 
 struct OIDNDeviceImpl;
 
