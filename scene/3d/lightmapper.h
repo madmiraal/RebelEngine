@@ -30,11 +30,11 @@ public:
     static Ref<LightmapDenoiser> create();
 };
 
-class LightmapRaycaster : public Reference {
-    GDCLASS(LightmapRaycaster, Reference)
+class LightmapRayTracer : public Reference {
+    GDCLASS(LightmapRayTracer, Reference)
 
 protected:
-    static LightmapRaycaster* (*create_function)();
+    static LightmapRayTracer* (*create_function)();
 
 public:
     // Compatible with embree4 rays.
@@ -107,7 +107,7 @@ public:
     virtual void set_mesh_filter(const Set<int>& p_mesh_ids) = 0;
     virtual void clear_mesh_filter()                         = 0;
 
-    static Ref<LightmapRaycaster> create();
+    static Ref<LightmapRayTracer> create();
 };
 
 class Lightmapper : public Reference {

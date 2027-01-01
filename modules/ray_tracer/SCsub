@@ -3,7 +3,7 @@
 Import("env")
 Import("env_modules")
 
-env_raycast = env_modules.Clone()
+env_ray_tracer = env_modules.Clone()
 
 # Third-party source files
 
@@ -63,8 +63,8 @@ if env["builtin_embree"]:
 
     third_party_sources = [third_party_dir + file for file in embree_src]
 
-    env_raycast.Prepend(CPPPATH=[third_party_dir, third_party_dir + "include"])
-    env_raycast.Append(
+    env_ray_tracer.Prepend(CPPPATH=[third_party_dir, third_party_dir + "include"])
+    env_ray_tracer.Append(
         CPPDEFINES=[
             "EMBREE_TARGET_SSE2",
             "EMBREE_LOWEST_ISA",
@@ -75,10 +75,10 @@ if env["builtin_embree"]:
 
     if not env.msvc:
         if env["arch"] in ["x86", "x86_64"]:
-            env_raycast.Append(CPPFLAGS=["-msse2", "-mxsave"])
+            env_ray_tracer.Append(CPPFLAGS=["-msse2", "-mxsave"])
 
         if env["platform"] == "windows":
-            env_raycast.Append(CPPFLAGS=["-mstackrealign"])
+            env_ray_tracer.Append(CPPFLAGS=["-mstackrealign"])
 
     if env["platform"] == "windows":
         if env.msvc:
@@ -86,7 +86,7 @@ if env["builtin_embree"]:
         else:
             env.Append(LIBS=["psapi"])
 
-    env_third_party = env_raycast.Clone()
+    env_third_party = env_ray_tracer.Clone()
     env_third_party.disable_warnings()
     env_third_party.add_source_files(third_party_obj, third_party_sources)
 
@@ -101,7 +101,7 @@ if env["builtin_embree"]:
 
 module_obj = []
 
-env_raycast.add_source_files(module_obj, "*.cpp")
+env_ray_tracer.add_source_files(module_obj, "*.cpp")
 env.modules_sources += module_obj
 
 # Needed to force rebuilding the module files when the third-party library is updated.

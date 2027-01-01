@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-#include "lightmap_raycaster.h"
+#include "lightmap_ray_tracer.h"
 
 #ifdef __SSE2__
 #include <pmmintrin.h>
@@ -25,7 +25,7 @@ static float blerp(
     return Math::lerp(Math::lerp(c00, c10, tx), Math::lerp(c01, c11, tx), ty);
 }
 
-LightmapRaycasterEmbree::LightmapRaycasterEmbree() {
+EmbreeLightmapRayTracer::EmbreeLightmapRayTracer() {
 #ifdef __SSE2__
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
@@ -36,7 +36,7 @@ LightmapRaycasterEmbree::LightmapRaycasterEmbree() {
     embree_scene = rtcNewScene(embree_device);
 }
 
-LightmapRaycasterEmbree::~LightmapRaycasterEmbree() {
+EmbreeLightmapRayTracer::~EmbreeLightmapRayTracer() {
 #ifdef __SSE2__
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_OFF);
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_OFF);
@@ -51,7 +51,7 @@ LightmapRaycasterEmbree::~LightmapRaycasterEmbree() {
     }
 }
 
-void LightmapRaycasterEmbree::add_mesh(
+void EmbreeLightmapRayTracer::add_mesh(
     const Vector<Vector3>& vertices,
     const Vector<Vector3>& normals,
     const Vector<Vector2>& uv2s,
@@ -117,19 +117,19 @@ void LightmapRaycasterEmbree::add_mesh(
     rtcReleaseGeometry(embree_mesh);
 }
 
-bool LightmapRaycasterEmbree::intersect(Ray& ray) {
+bool EmbreeLightmapRayTracer::intersect(Ray& ray) {
     rtcIntersect1(embree_scene, reinterpret_cast<RTCRayHit*>(&ray));
     return ray.geomID != RTC_INVALID_GEOMETRY_ID;
 }
 
-void LightmapRaycasterEmbree::intersect(Vector<Ray>& rays) {
+void EmbreeLightmapRayTracer::intersect(Vector<Ray>& rays) {
     Ray* rays_ptrw = rays.ptrw();
     for (int i = 0; i < rays.size(); ++i) {
         intersect(rays_ptrw[i]);
     }
 }
 
-void LightmapRaycasterEmbree::set_mesh_alpha_texture(
+void EmbreeLightmapRayTracer::set_mesh_alpha_texture(
     Ref<Image> alpha_image,
     const unsigned int id
 ) {
@@ -149,7 +149,7 @@ void LightmapRaycasterEmbree::set_mesh_alpha_texture(
     }
 }
 
-void LightmapRaycasterEmbree::set_mesh_filter(const Set<int>& mesh_ids) {
+void EmbreeLightmapRayTracer::set_mesh_filter(const Set<int>& mesh_ids) {
     for (Set<int>::Element* E = mesh_ids.front(); E; E = E->next()) {
         rtcDisableGeometry(rtcGetGeometry(embree_scene, E->get()));
     }
@@ -157,7 +157,7 @@ void LightmapRaycasterEmbree::set_mesh_filter(const Set<int>& mesh_ids) {
     filter_meshes = mesh_ids;
 }
 
-void LightmapRaycasterEmbree::clear_mesh_filter() {
+void EmbreeLightmapRayTracer::clear_mesh_filter() {
     for (Set<int>::Element* E = filter_meshes.front(); E; E = E->next()) {
         rtcEnableGeometry(rtcGetGeometry(embree_scene, E->get()));
     }
@@ -165,26 +165,26 @@ void LightmapRaycasterEmbree::clear_mesh_filter() {
     filter_meshes.clear();
 }
 
-void LightmapRaycasterEmbree::commit() {
+void EmbreeLightmapRayTracer::commit() {
     rtcCommitScene(embree_scene);
 }
 
-LightmapRaycaster* LightmapRaycasterEmbree::create_embree_raycaster() {
-    return memnew(LightmapRaycasterEmbree);
+LightmapRayTracer* EmbreeLightmapRayTracer::create_embree_ray_tracer() {
+    return memnew(EmbreeLightmapRayTracer);
 }
 
-void LightmapRaycasterEmbree::make_default_raycaster() {
-    create_function = create_embree_raycaster;
+void EmbreeLightmapRayTracer::make_default_ray_tracer() {
+    create_function = create_embree_ray_tracer;
 }
 
-void LightmapRaycasterEmbree::filter_function(
+void EmbreeLightmapRayTracer::filter_function(
     const RTCFilterFunctionNArguments* arguments
 ) {
     const auto rtc_hit             = reinterpret_cast<RTCHit*>(arguments->hit);
     const unsigned int geometry_id = rtc_hit->geomID;
 
     auto* ray_caster =
-        static_cast<LightmapRaycasterEmbree*>(arguments->geometryUserPtr);
+        static_cast<EmbreeLightmapRayTracer*>(arguments->geometryUserPtr);
     RTCGeometry geometry =
         rtcGetGeometry(ray_caster->embree_scene, geometry_id);
 
@@ -220,7 +220,7 @@ void LightmapRaycasterEmbree::filter_function(
     );
 }
 
-uint8_t LightmapRaycasterEmbree::AlphaTexture::sample(
+uint8_t EmbreeLightmapRayTracer::AlphaTexture::sample(
     const float u,
     const float v
 ) const {

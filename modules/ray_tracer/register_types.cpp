@@ -4,5 +4,12 @@
 //
 // SPDX-License-Identifier: MIT
 
-void register_raycast_types();
-void unregister_raycast_types();
+#include "register_types.h"
+
+#include "lightmap_ray_tracer.h"
+
+void register_ray_tracer_types() {
+    EmbreeLightmapRayTracer::make_default_ray_tracer();
+}
+
+void unregister_ray_tracer_types() {}

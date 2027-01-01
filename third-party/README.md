@@ -31,9 +31,9 @@ Files copied from the library source:
 - License: Apache 2.0
 
 Files copied from the library source:
-- All cpp files listed in `modules/raycast/update_embree.py`
-- All header files in the directories listed in `modules/raycast/update_embree.py`
-The `modules/raycast/update_embree.py` script is used to pull the
+- All cpp files listed in `modules/ray_tracer/update_embree.py`
+- All header files in the directories listed in `modules/ray_tracer/update_embree.py`
+The `modules/ray_tracer/update_embree.py` script is used to pull the
 relevant files from the latest Embree release and apply some automatic changes.
 
 Note: Includes changes required to remove exceptions and fix minor build errors.

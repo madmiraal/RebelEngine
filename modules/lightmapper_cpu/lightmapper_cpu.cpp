@@ -10,7 +10,7 @@
 #include "core/os/os.h"
 #include "core/os/threaded_array_processor.h"
 #include "core/project_settings.h"
-#include "modules/raycast/lightmap_raycaster.h"
+#include "modules/ray_tracer/lightmap_ray_tracer.h"
 
 #ifdef TOOLS_ENABLED
 #include "editor/editor_settings.h"
@@ -486,14 +486,14 @@ Vector3 LightmapperCPU::_fix_sample_position(
             Vector3 ray_origin = corrected + ray_back_offset;
             ray_vector         = target - ray_origin;
             float ray_length   = ray_vector.length();
-            LightmapRaycaster::Ray ray(
+            LightmapRayTracer::Ray ray(
                 ray_origin + p_normal * parameters.bias,
                 ray_vector.normalized(),
                 0.0f,
                 ray_length + parameters.bias / 2.0
             );
 
-            bool hit = raycaster->intersect(ray);
+            bool hit = ray_tracer->intersect(ray);
             if (hit) {
                 ray.normal.normalize();
                 if (ray.normal.dot(ray_vector.normalized()) > 0.0f) {
@@ -1050,13 +1050,13 @@ void LightmapperCPU::_compute_direct_light(uint32_t p_idx, void* r_lightmap) {
                      + disk_sample.y * light_to_point_bitan)
                         .normalized();
 
-                LightmapRaycaster::Ray ray = LightmapRaycaster::Ray(
+                LightmapRayTracer::Ray ray = LightmapRayTracer::Ray(
                     position,
                     -light_disk_to_point,
                     parameters.bias,
                     dist
                 );
-                if (raycaster->intersect(ray)) {
+                if (ray_tracer->intersect(ray)) {
                     continue;
                 }
 
@@ -1064,13 +1064,13 @@ void LightmapperCPU::_compute_direct_light(uint32_t p_idx, void* r_lightmap) {
             }
             penumbra = (float)hits / shadowing_ray_count;
         } else {
-            LightmapRaycaster::Ray ray = LightmapRaycaster::Ray(
+            LightmapRayTracer::Ray ray = LightmapRayTracer::Ray(
                 position,
                 -light_to_point,
                 parameters.bias,
                 dist
             );
-            if (!raycaster->intersect(ray)) {
+            if (!ray_tracer->intersect(ray)) {
                 penumbra = 1.0f;
             }
         }
@@ -1133,8 +1133,8 @@ void LightmapperCPU::_compute_indirect_light(uint32_t p_idx, void* r_lightmap) {
             // float pdf = normal.dot(direction);
             // throughput *= normal.dot(direction)/pdf;
 
-            LightmapRaycaster::Ray ray(position, direction, parameters.bias);
-            bool hit = raycaster->intersect(ray);
+            LightmapRayTracer::Ray ray(position, direction, parameters.bias);
+            bool hit = ray_tracer->intersect(ray);
 
             if (!hit) {
                 if (parameters.environment_panorama.is_valid()) {
@@ -1670,9 +1670,9 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         }
     }
 
-    raycaster = LightmapRaycaster::create();
+    ray_tracer = LightmapRayTracer::create();
 
-    ERR_FAIL_COND_V(raycaster.is_null(), BAKE_ERROR_NO_RAYCASTER);
+    ERR_FAIL_COND_V(ray_tracer.is_null(), BAKE_ERROR_NO_RAYCASTER);
 
     // Collect parameters
     parameters.use_denoiser                   = p_use_denoiser;
@@ -1727,7 +1727,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         if (mesh_instances[i].generate_lightmap) {
             has_baked_mesh = true;
         }
-        raycaster->add_mesh(
+        ray_tracer->add_mesh(
             mesh_instances[i].data.points,
             mesh_instances[i].data.normal,
             mesh_instances[i].data.uv2,
@@ -1739,7 +1739,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         return BAKE_ERROR_NO_MESHES;
     }
 
-    raycaster->commit();
+    ray_tracer->commit();
 
     scene_lightmaps.resize(mesh_instances.size());
     scene_lightmap_indices.resize(mesh_instances.size());
@@ -1750,7 +1750,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         }
     }
 
-    raycaster->set_mesh_filter(no_shadow_meshes);
+    ray_tracer->set_mesh_filter(no_shadow_meshes);
 
     Vector2i atlas_size = Vector2i(-1, -1);
     int atlas_slices    = -1;
@@ -1810,7 +1810,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
             alpha_texture.instance();
             alpha_texture
                 ->create(size.x, size.y, false, Image::FORMAT_L8, alpha_data);
-            raycaster->set_mesh_alpha_texture(alpha_texture, i);
+            ray_tracer->set_mesh_alpha_texture(alpha_texture, i);
         }
     }
 
@@ -1846,7 +1846,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
             return BAKE_ERROR_USER_ABORTED;
         }
     }
-    raycaster->clear_mesh_filter();
+    ray_tracer->clear_mesh_filter();
 
     int n_lit_meshes = 0;
     for (unsigned int i = 0; i < mesh_instances.size(); i++) {
@@ -1899,7 +1899,7 @@ LightmapperCPU::BakeError LightmapperCPU::bake(
         parameters.environment_panorama->unlock();
     }
 
-    raycaster.unref(); // Not needed anymore, free some memory.
+    ray_tracer.unref(); // Not needed anymore, free some memory.
 
     LocalVector<LocalVector<Vector3>> lightmaps_data;
     lightmaps_data.resize(mesh_instances.size());

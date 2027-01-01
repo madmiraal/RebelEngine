@@ -15,13 +15,13 @@ Ref<LightmapDenoiser> LightmapDenoiser::create() {
     return Ref<LightmapDenoiser>();
 }
 
-LightmapRaycaster* (*LightmapRaycaster::create_function)() = nullptr;
+LightmapRayTracer* (*LightmapRayTracer::create_function)() = nullptr;
 
-Ref<LightmapRaycaster> LightmapRaycaster::create() {
+Ref<LightmapRayTracer> LightmapRayTracer::create() {
     if (create_function) {
-        return Ref<LightmapRaycaster>(create_function());
+        return Ref<LightmapRayTracer>(create_function());
     }
-    return Ref<LightmapRaycaster>();
+    return Ref<LightmapRayTracer>();
 }
 
 Lightmapper::CreateFunc Lightmapper::create_custom = nullptr;

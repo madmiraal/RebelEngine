@@ -11,7 +11,7 @@ endforeach ()
 # Apply changes to the project source files to the parent directory.
 set(parent_source_files ${project_source_files_without_module_source_files} PARENT_SCOPE)
 
-add_library(raycast EXCLUDE_FROM_ALL ${module_source_files})
-target_include_directories(raycast PRIVATE ${CMAKE_SOURCE_DIR})
+add_library(ray_tracer EXCLUDE_FROM_ALL ${module_source_files})
+target_include_directories(ray_tracer PRIVATE ${CMAKE_SOURCE_DIR})
 # Add third-party library's header search paths.
-target_include_directories(raycast PRIVATE ${CMAKE_SOURCE_DIR}/third-party/embree/include)
+target_include_directories(ray_tracer PRIVATE ${CMAKE_SOURCE_DIR}/third-party/embree/include)

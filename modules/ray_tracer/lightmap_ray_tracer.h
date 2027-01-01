@@ -4,8 +4,8 @@
 //
 // SPDX-License-Identifier: MIT
 
-#ifndef LIGHTMAP_RAYCASTER_H
-#define LIGHTMAP_RAYCASTER_H
+#ifndef LIGHTMAP_RAY_TRACER_H
+#define LIGHTMAP_RAY_TRACER_H
 
 #include "core/object.h"
 #include "scene/3d/lightmapper.h"
@@ -13,12 +13,12 @@
 
 #include <embree4/rtcore.h>
 
-class LightmapRaycasterEmbree : public LightmapRaycaster {
-    GDCLASS(LightmapRaycasterEmbree, LightmapRaycaster);
+class EmbreeLightmapRayTracer : public LightmapRayTracer {
+    GDCLASS(EmbreeLightmapRayTracer, LightmapRayTracer);
 
 public:
-    LightmapRaycasterEmbree();
-    ~LightmapRaycasterEmbree() override;
+    EmbreeLightmapRayTracer();
+    ~EmbreeLightmapRayTracer() override;
 
     void add_mesh(
         const Vector<Vector3>& vertices,
@@ -39,8 +39,8 @@ public:
 
     void commit() override;
 
-    static LightmapRaycaster* create_embree_raycaster();
-    static void make_default_raycaster();
+    static LightmapRayTracer* create_embree_ray_tracer();
+    static void make_default_ray_tracer();
 
 private:
     struct AlphaTexture {
@@ -59,4 +59,4 @@ private:
     Set<int> filter_meshes;
 };
 
-#endif // LIGHTMAP_RAYCASTER_H
+#endif // LIGHTMAP_RAY_TRACER_H

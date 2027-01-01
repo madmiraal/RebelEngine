@@ -114,7 +114,7 @@ class LightmapperCPU : public Lightmapper {
     std::atomic<uint32_t> thread_progress;
     std::atomic<bool> thread_cancelled;
 
-    Ref<LightmapRaycaster> raycaster;
+    Ref<LightmapRayTracer> ray_tracer;
 
     Error _layout_atlas(
         int p_max_size,
