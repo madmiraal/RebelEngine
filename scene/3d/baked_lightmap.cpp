@@ -13,40 +13,39 @@
 #include "core/os/os.h"
 #include "voxel_light_baker.h"
 
-void BakedLightmapData::set_bounds(const AABB& p_bounds) {
-    bounds = p_bounds;
-    VS::get_singleton()->lightmap_capture_set_bounds(baked_light, p_bounds);
+BakedLightmapData::BakedLightmapData() {
+    baked_light = VS::get_singleton()->lightmap_capture_create();
+    energy      = 1;
+    cell_subdiv = 1;
+    interior    = false;
+}
+
+BakedLightmapData::~BakedLightmapData() {
+    VS::get_singleton()->free(baked_light);
+}
+
+RID BakedLightmapData::get_rid() const {
+    return baked_light;
 }
 
 AABB BakedLightmapData::get_bounds() const {
     return bounds;
 }
 
-void BakedLightmapData::set_octree(const PoolVector<uint8_t>& p_octree) {
-    VS::get_singleton()->lightmap_capture_set_octree(baked_light, p_octree);
-}
-
-PoolVector<uint8_t> BakedLightmapData::get_octree() const {
-    return VS::get_singleton()->lightmap_capture_get_octree(baked_light);
-}
-
-void BakedLightmapData::set_cell_space_transform(const Transform& p_xform) {
-    cell_space_xform = p_xform;
-    VS::get_singleton()->lightmap_capture_set_octree_cell_transform(
-        baked_light,
-        p_xform
-    );
+void BakedLightmapData::set_bounds(const AABB& new_bounds) {
+    bounds = new_bounds;
+    VS::get_singleton()->lightmap_capture_set_bounds(baked_light, new_bounds);
 }
 
 Transform BakedLightmapData::get_cell_space_transform() const {
     return cell_space_xform;
 }
 
-void BakedLightmapData::set_cell_subdiv(int p_cell_subdiv) {
-    cell_subdiv = p_cell_subdiv;
-    VS::get_singleton()->lightmap_capture_set_octree_cell_subdiv(
+void BakedLightmapData::set_cell_space_transform(const Transform& new_transform) {
+    cell_space_xform = new_transform;
+    VS::get_singleton()->lightmap_capture_set_octree_cell_transform(
         baked_light,
-        p_cell_subdiv
+        new_transform
     );
 }
 
@@ -54,91 +53,108 @@ int BakedLightmapData::get_cell_subdiv() const {
     return cell_subdiv;
 }
 
-void BakedLightmapData::set_energy(float p_energy) {
-    energy = p_energy;
-    VS::get_singleton()->lightmap_capture_set_energy(baked_light, energy);
+void BakedLightmapData::set_cell_subdiv(const int new_cell_subdiv) {
+    cell_subdiv = new_cell_subdiv;
+    VS::get_singleton()->lightmap_capture_set_octree_cell_subdiv(
+        baked_light,
+        new_cell_subdiv
+    );
 }
 
 float BakedLightmapData::get_energy() const {
     return energy;
 }
 
-void BakedLightmapData::set_interior(bool p_interior) {
-    interior = p_interior;
-    VS::get_singleton()->lightmap_capture_set_interior(baked_light, interior);
+void BakedLightmapData::set_energy(const float new_energy) {
+    energy = new_energy;
+    VS::get_singleton()->lightmap_capture_set_energy(baked_light, energy);
 }
 
 bool BakedLightmapData::is_interior() const {
     return interior;
 }
 
+void BakedLightmapData::set_interior(const bool new_interior) {
+    interior = new_interior;
+    VS::get_singleton()->lightmap_capture_set_interior(baked_light, interior);
+}
+
+PoolVector<uint8_t> BakedLightmapData::get_octree() const {
+    return VS::get_singleton()->lightmap_capture_get_octree(baked_light);
+}
+
+void BakedLightmapData::set_octree(const PoolVector<uint8_t>& new_octree) {
+    VS::get_singleton()->lightmap_capture_set_octree(baked_light, new_octree);
+}
+
 void BakedLightmapData::add_user(
-    const NodePath& p_path,
-    const Ref<Resource>& p_lightmap,
-    int p_lightmap_slice,
-    const Rect2& p_lightmap_uv_rect,
-    int p_instance
+    const NodePath& node_path,
+    const Ref<Resource>& texture,
+    const int slice_index,
+    const Rect2& uv_rect,
+    const int subindex
 ) {
     ERR_FAIL_COND_MSG(
-        p_lightmap.is_null(),
-        "It's not a reference to a valid Texture object."
+        texture.is_null(),
+        "Not a valid Texture or TextureLayered object."
     );
-    ERR_FAIL_COND(
-        p_lightmap_slice == -1 && !Object::cast_to<Texture>(p_lightmap.ptr())
+    ERR_FAIL_COND_MSG(
+        slice_index == -1 && !Object::cast_to<Texture>(texture.ptr()),
+        "Not a valid Texture object."
     );
-    ERR_FAIL_COND(
-        p_lightmap_slice != -1
-        && !Object::cast_to<TextureLayered>(p_lightmap.ptr())
+    ERR_FAIL_COND_MSG(
+        slice_index != -1
+        && !Object::cast_to<TextureLayered>(texture.ptr()),
+        "Not a valid TextureLayered object."
     );
 
     User user;
-    user.path = p_path;
-    if (p_lightmap_slice == -1) {
-        user.lightmap.single = p_lightmap;
+    user.node_path = node_path;
+    if (slice_index == -1) {
+        user.lightmap.single = texture;
     } else {
-        user.lightmap.layered = p_lightmap;
+        user.lightmap.layered = texture;
     }
-    user.lightmap_slice   = p_lightmap_slice;
-    user.lightmap_uv_rect = p_lightmap_uv_rect;
-    user.instance_index   = p_instance;
+    user.lightmap_slice   = slice_index;
+    user.lightmap_uv_rect = uv_rect;
+    user.instance_index   = subindex;
     users.push_back(user);
+}
+
+void BakedLightmapData::clear_users() {
+    users.clear();
 }
 
 int BakedLightmapData::get_user_count() const {
     return users.size();
 }
 
-NodePath BakedLightmapData::get_user_path(int p_user) const {
-    ERR_FAIL_INDEX_V(p_user, users.size(), NodePath());
-    return users[p_user].path;
-}
-
-Ref<Resource> BakedLightmapData::get_user_lightmap(int p_user) const {
-    ERR_FAIL_INDEX_V(p_user, users.size(), Ref<Resource>());
-    if (users[p_user].lightmap_slice == -1) {
-        return users[p_user].lightmap.single;
-    } else {
-        return users[p_user].lightmap.layered;
+Ref<Resource> BakedLightmapData::get_user_lightmap(const int subindex) const {
+    ERR_FAIL_INDEX_V(subindex, users.size(), Ref<Resource>());
+    if (users[subindex].lightmap_slice == -1) {
+        return users[subindex].lightmap.single;
     }
+    return users[subindex].lightmap.layered;
 }
 
-int BakedLightmapData::get_user_lightmap_slice(int p_user) const {
-    ERR_FAIL_INDEX_V(p_user, users.size(), -1);
-    return users[p_user].lightmap_slice;
+int BakedLightmapData::get_user_lightmap_slice(const int subindex) const {
+    ERR_FAIL_INDEX_V(subindex, users.size(), -1);
+    return users[subindex].lightmap_slice;
 }
 
-Rect2 BakedLightmapData::get_user_lightmap_uv_rect(int p_user) const {
-    ERR_FAIL_INDEX_V(p_user, users.size(), Rect2(0, 0, 1, 1));
-    return users[p_user].lightmap_uv_rect;
+Rect2 BakedLightmapData::get_user_lightmap_uv_rect(const int subindex) const {
+    ERR_FAIL_INDEX_V(subindex, users.size(), Rect2(0, 0, 1, 1));
+    return users[subindex].lightmap_uv_rect;
 }
 
-int BakedLightmapData::get_user_instance(int p_user) const {
-    ERR_FAIL_INDEX_V(p_user, users.size(), -1);
-    return users[p_user].instance_index;
+int BakedLightmapData::get_user_instance(const int subindex) const {
+    ERR_FAIL_INDEX_V(subindex, users.size(), -1);
+    return users[subindex].instance_index;
 }
 
-void BakedLightmapData::clear_users() {
-    users.clear();
+NodePath BakedLightmapData::get_user_path(const int subindex) const {
+    ERR_FAIL_INDEX_V(subindex, users.size(), NodePath());
+    return users[subindex].node_path;
 }
 
 void BakedLightmapData::clear_data() {
@@ -149,138 +165,54 @@ void BakedLightmapData::clear_data() {
     baked_light = VS::get_singleton()->lightmap_capture_create();
 }
 
-void BakedLightmapData::_set_user_data(const Array& p_data) {
-    ERR_FAIL_COND(p_data.size() <= 0);
-
-    // Detect old lightmapper format
-    if (p_data.size() % 3 == 0) {
-        bool is_old_format = true;
-        for (int i = 0; i < p_data.size(); i += 3) {
-            is_old_format =
-                is_old_format && p_data[i + 0].get_type() == Variant::NODE_PATH;
-            is_old_format = is_old_format && p_data[i + 1].is_ref();
-            is_old_format =
-                is_old_format && p_data[i + 2].get_type() == Variant::INT;
-            if (!is_old_format) {
-                break;
-            }
-        }
-        if (is_old_format) {
-#ifdef DEBUG_ENABLED
-            WARN_PRINT(
-                "Geometry at path " + String(p_data[0])
-                + " is using old lightmapper data. Please re-bake."
-            );
-#endif
-            Array adapted_data;
-            adapted_data.resize((p_data.size() / 3) * 5);
-            for (int i = 0; i < p_data.size() / 3; i++) {
-                adapted_data[i * 5 + 0] = p_data[i * 3 + 0];
-                adapted_data[i * 5 + 1] = p_data[i * 3 + 1];
-                adapted_data[i * 5 + 2] = -1;
-                adapted_data[i * 5 + 3] = Rect2(0, 0, 1, 1);
-                adapted_data[i * 5 + 4] = p_data[i * 3 + 2];
-            }
-            _set_user_data(adapted_data);
-            return;
-        }
-    }
-
-    ERR_FAIL_COND((p_data.size() % 5) != 0);
-
-    for (int i = 0; i < p_data.size(); i += 5) {
-        add_user(
-            p_data[i],
-            p_data[i + 1],
-            p_data[i + 2],
-            p_data[i + 3],
-            p_data[i + 4]
-        );
-    }
-}
-
-Array BakedLightmapData::_get_user_data() const {
-    Array ret;
-    for (int i = 0; i < users.size(); i++) {
-        ret.push_back(users[i].path);
-        ret.push_back(
-            users[i].lightmap_slice == -1
-                ? Ref<Resource>(users[i].lightmap.single)
-                : Ref<Resource>(users[i].lightmap.layered)
-        );
-        ret.push_back(users[i].lightmap_slice);
-        ret.push_back(users[i].lightmap_uv_rect);
-        ret.push_back(users[i].instance_index);
-    }
-    return ret;
-}
-
-RID BakedLightmapData::get_rid() const {
-    return baked_light;
-}
-
 void BakedLightmapData::_bind_methods() {
     ClassDB::bind_method(
-        D_METHOD("_set_user_data", "data"),
-        &BakedLightmapData::_set_user_data
+        D_METHOD("get_bounds"),
+        &BakedLightmapData::get_bounds
     );
-    ClassDB::bind_method(
-        D_METHOD("_get_user_data"),
-        &BakedLightmapData::_get_user_data
-    );
-
     ClassDB::bind_method(
         D_METHOD("set_bounds", "bounds"),
         &BakedLightmapData::set_bounds
     );
     ClassDB::bind_method(
-        D_METHOD("get_bounds"),
-        &BakedLightmapData::get_bounds
+        D_METHOD("get_cell_space_transform"),
+        &BakedLightmapData::get_cell_space_transform
     );
-
     ClassDB::bind_method(
         D_METHOD("set_cell_space_transform", "xform"),
         &BakedLightmapData::set_cell_space_transform
     );
     ClassDB::bind_method(
-        D_METHOD("get_cell_space_transform"),
-        &BakedLightmapData::get_cell_space_transform
+        D_METHOD("get_cell_subdiv"),
+        &BakedLightmapData::get_cell_subdiv
     );
-
     ClassDB::bind_method(
         D_METHOD("set_cell_subdiv", "cell_subdiv"),
         &BakedLightmapData::set_cell_subdiv
     );
     ClassDB::bind_method(
-        D_METHOD("get_cell_subdiv"),
-        &BakedLightmapData::get_cell_subdiv
+        D_METHOD("get_energy"),
+        &BakedLightmapData::get_energy
     );
-
-    ClassDB::bind_method(
-        D_METHOD("set_octree", "octree"),
-        &BakedLightmapData::set_octree
-    );
-    ClassDB::bind_method(
-        D_METHOD("get_octree"),
-        &BakedLightmapData::get_octree
-    );
-
     ClassDB::bind_method(
         D_METHOD("set_energy", "energy"),
         &BakedLightmapData::set_energy
     );
     ClassDB::bind_method(
-        D_METHOD("get_energy"),
-        &BakedLightmapData::get_energy
+        D_METHOD("is_interior"),
+        &BakedLightmapData::is_interior
     );
-
     ClassDB::bind_method(
         D_METHOD("set_interior", "interior"),
         &BakedLightmapData::set_interior
     );
     ClassDB::bind_method(
-        D_METHOD("is_interior"),
-        &BakedLightmapData::is_interior
+        D_METHOD("get_octree"),
+        &BakedLightmapData::get_octree
+    );
+    ClassDB::bind_method(
+        D_METHOD("set_octree", "octree"),
+        &BakedLightmapData::set_octree
     );
 
     ClassDB::bind_method(
@@ -295,24 +227,33 @@ void BakedLightmapData::_bind_methods() {
         &BakedLightmapData::add_user
     );
     ClassDB::bind_method(
-        D_METHOD("get_user_count"),
-        &BakedLightmapData::get_user_count
+        D_METHOD("clear_users"),
+        &BakedLightmapData::clear_users
     );
     ClassDB::bind_method(
-        D_METHOD("get_user_path", "user_idx"),
-        &BakedLightmapData::get_user_path
+        D_METHOD("get_user_count"),
+        &BakedLightmapData::get_user_count
     );
     ClassDB::bind_method(
         D_METHOD("get_user_lightmap", "user_idx"),
         &BakedLightmapData::get_user_lightmap
     );
     ClassDB::bind_method(
-        D_METHOD("clear_users"),
-        &BakedLightmapData::clear_users
+        D_METHOD("get_user_path", "user_idx"),
+        &BakedLightmapData::get_user_path
     );
     ClassDB::bind_method(
         D_METHOD("clear_data"),
         &BakedLightmapData::clear_data
+    );
+
+    ClassDB::bind_method(
+        D_METHOD("_get_user_data"),
+        &BakedLightmapData::_get_user_data
+    );
+    ClassDB::bind_method(
+        D_METHOD("_set_user_data", "data"),
+        &BakedLightmapData::_set_user_data
     );
 
     ADD_PROPERTY(
@@ -387,15 +328,70 @@ void BakedLightmapData::_bind_methods() {
     );
 }
 
-BakedLightmapData::BakedLightmapData() {
-    baked_light = VS::get_singleton()->lightmap_capture_create();
-    energy      = 1;
-    cell_subdiv = 1;
-    interior    = false;
+Array BakedLightmapData::_get_user_data() const {
+    Array ret;
+    for (int i = 0; i < users.size(); i++) {
+        ret.push_back(users[i].node_path);
+        ret.push_back(
+            users[i].lightmap_slice == -1
+                ? Ref<Resource>(users[i].lightmap.single)
+                : Ref<Resource>(users[i].lightmap.layered)
+        );
+        ret.push_back(users[i].lightmap_slice);
+        ret.push_back(users[i].lightmap_uv_rect);
+        ret.push_back(users[i].instance_index);
+    }
+    return ret;
 }
 
-BakedLightmapData::~BakedLightmapData() {
-    VS::get_singleton()->free(baked_light);
+void BakedLightmapData::_set_user_data(const Array& new_user_data) {
+    ERR_FAIL_COND(new_user_data.size() <= 0);
+
+    // Detect old light mapper format.
+    if (new_user_data.size() % 3 == 0) {
+        bool is_old_format = true;
+        for (int i = 0; i < new_user_data.size(); i += 3) {
+            is_old_format =
+                is_old_format && new_user_data[i + 0].get_type() == Variant::NODE_PATH;
+            is_old_format = is_old_format && new_user_data[i + 1].is_ref();
+            is_old_format =
+                is_old_format && new_user_data[i + 2].get_type() == Variant::INT;
+            if (!is_old_format) {
+                break;
+            }
+        }
+        if (is_old_format) {
+#ifdef DEBUG_ENABLED
+            WARN_PRINT(
+                "Geometry at path " + String(new_user_data[0])
+                + " is using old light mapper data. Please re-bake."
+            );
+#endif
+            Array adapted_data;
+            adapted_data.resize(new_user_data.size() / 3 * 5);
+            for (int i = 0; i < new_user_data.size() / 3; i++) {
+                adapted_data[i * 5 + 0] = new_user_data[i * 3 + 0];
+                adapted_data[i * 5 + 1] = new_user_data[i * 3 + 1];
+                adapted_data[i * 5 + 2] = -1;
+                adapted_data[i * 5 + 3] = Rect2(0, 0, 1, 1);
+                adapted_data[i * 5 + 4] = new_user_data[i * 3 + 2];
+            }
+            _set_user_data(adapted_data);
+            return;
+        }
+    }
+
+    ERR_FAIL_COND(new_user_data.size() % 5 != 0);
+
+    for (int i = 0; i < new_user_data.size(); i += 5) {
+        add_user(
+            new_user_data[i],
+            new_user_data[i + 1],
+            new_user_data[i + 2],
+            new_user_data[i + 3],
+            new_user_data[i + 4]
+        );
+    }
 }
 
 ///////////////////////////
@@ -404,386 +400,280 @@ LightMapper::BakeStepFunc BakedLightmap::bake_step_function;
 LightMapper::BakeStepFunc BakedLightmap::bake_substep_function;
 LightMapper::BakeEndFunc BakedLightmap::bake_end_function;
 
-Size2i BakedLightmap::_compute_lightmap_size(const MeshesFound& p_mesh) {
-    double area    = 0;
-    double uv_area = 0;
-    for (int i = 0; i < p_mesh.mesh->get_surface_count(); i++) {
-        Array arrays                 = p_mesh.mesh->surface_get_arrays(i);
-        PoolVector<Vector3> vertices = arrays[Mesh::ARRAY_VERTEX];
-        PoolVector<Vector2> uv2      = arrays[Mesh::ARRAY_TEX_UV2];
-        PoolVector<int> indices      = arrays[Mesh::ARRAY_INDEX];
+BakedLightmap::BakedLightmap() {
+    extents = Vector3(10, 10, 10);
 
-        ERR_FAIL_COND_V(vertices.size() == 0, Vector2());
-        ERR_FAIL_COND_V(uv2.size() == 0, Vector2());
+    default_texels_per_unit = 16.0f;
+    bake_quality            = BAKE_QUALITY_MEDIUM;
+    capture_quality         = BAKE_QUALITY_MEDIUM;
+    capture_propagation     = 1;
+    capture_enabled         = true;
+    bounces                 = 3;
+    bounce_indirect_energy  = 1.0;
+    image_path              = "";
+    set_disable_scale(true);
+    capture_cell_size = 0.5;
 
-        int vc                        = vertices.size();
-        PoolVector<Vector3>::Read vr  = vertices.read();
-        PoolVector<Vector2>::Read u2r = uv2.read();
-        PoolVector<int>::Read ir;
-        int ic = 0;
+    environment_mode          = ENVIRONMENT_MODE_DISABLED;
+    environment_custom_color  = Color(0.2f, 0.7f, 1);
+    environment_custom_energy = 1;
+    environment_min_light     = Color(0, 0, 0);
 
-        if (indices.size()) {
-            ic = indices.size();
-            ir = indices.read();
-        }
+    use_denoiser = true;
+    use_hdr      = true;
+    use_color    = true;
+    bias         = 0.005f;
 
-        int faces = ic ? ic / 3 : vc / 3;
-        for (int j = 0; j < faces; j++) {
-            Vector3 vertex[3];
-            Vector2 uv[3];
-
-            for (int k = 0; k < 3; k++) {
-                int idx   = ic ? ir[j * 3 + k] : j * 3 + k;
-                vertex[k] = p_mesh.xform.xform(vr[idx]);
-                uv[k]     = u2r[idx];
-            }
-
-            Vector3 p1            = vertex[0];
-            Vector3 p2            = vertex[1];
-            Vector3 p3            = vertex[2];
-            double a              = p1.distance_to(p2);
-            double b              = p2.distance_to(p3);
-            double c              = p3.distance_to(p1);
-            double halfPerimeter  = (a + b + c) / 2.0;
-            area                 += sqrt(
-                halfPerimeter * (halfPerimeter - a) * (halfPerimeter - b)
-                * (halfPerimeter - c)
-            );
-
-            Vector2 uv_p1            = uv[0];
-            Vector2 uv_p2            = uv[1];
-            Vector2 uv_p3            = uv[2];
-            double uv_a              = uv_p1.distance_to(uv_p2);
-            double uv_b              = uv_p2.distance_to(uv_p3);
-            double uv_c              = uv_p3.distance_to(uv_p1);
-            double uv_halfPerimeter  = (uv_a + uv_b + uv_c) / 2.0;
-            uv_area                 += sqrt(
-                uv_halfPerimeter * (uv_halfPerimeter - uv_a)
-                * (uv_halfPerimeter - uv_b) * (uv_halfPerimeter - uv_c)
-            );
-        }
-    }
-
-    if (uv_area < 0.0001f) {
-        uv_area = 1.0;
-    }
-
-    int pixels = Math::round(
-        ceil((1.0 / sqrt(uv_area)) * sqrt(area * default_texels_per_unit))
-    );
-    int size = CLAMP(pixels, 2, 4096);
-    return Vector2i(size, size);
+    generate_atlas = true;
+    max_atlas_size = 4096;
 }
 
-void BakedLightmap::_find_meshes_and_lights(
-    Node* p_at_node,
-    Vector<MeshesFound>& meshes,
-    Vector<LightsFound>& lights
-) {
-    AABB bounds = AABB(-extents, extents * 2.0);
-
-    MeshInstance* mi = Object::cast_to<MeshInstance>(p_at_node);
-    if (mi && mi->get_flag(GeometryInstance::FLAG_USE_BAKED_LIGHT)
-        && mi->is_visible_in_tree()) {
-        Ref<Mesh> mesh = mi->get_mesh();
-        if (mesh.is_valid()) {
-            bool all_have_uv2_and_normal = true;
-            bool surfaces_found          = false;
-            for (int i = 0; i < mesh->get_surface_count(); i++) {
-                if (mesh->surface_get_primitive_type(i)
-                    != Mesh::PRIMITIVE_TRIANGLES) {
-                    continue;
-                }
-                if (!(mesh->surface_get_format(i)
-                      & Mesh::ARRAY_FORMAT_TEX_UV2)) {
-                    all_have_uv2_and_normal = false;
-                    break;
-                }
-                if (!(mesh->surface_get_format(i)
-                      & Mesh::ARRAY_FORMAT_NORMAL)) {
-                    all_have_uv2_and_normal = false;
-                    break;
-                }
-                surfaces_found = true;
-            }
-
-            if (surfaces_found && all_have_uv2_and_normal) {
-                Transform mesh_xform = get_global_transform().affine_inverse()
-                                     * mi->get_global_transform();
-
-                AABB aabb = mesh_xform.xform(mesh->get_aabb());
-
-                if (bounds.intersects(aabb)) {
-                    MeshesFound mf;
-                    mf.cast_shadows =
-                        mi->get_cast_shadows_setting()
-                        != GeometryInstance::SHADOW_CASTING_SETTING_OFF;
-                    mf.generate_lightmap = mi->get_generate_lightmap();
-                    mf.xform             = mesh_xform;
-                    mf.node_path         = get_path_to(mi);
-                    mf.subindex          = -1;
-                    mf.mesh              = mesh;
-
-                    static const int lightmap_scale[4] =
-                        {1, 2, 4, 8}; // GeometryInstance3D::LIGHTMAP_SCALE_MAX
-                                      // = { 1, 2, 4, 8 };
-                    mf.lightmap_scale =
-                        lightmap_scale[mi->get_lightmap_scale()];
-
-                    Ref<Material> all_override = mi->get_material_override();
-                    for (int i = 0; i < mesh->get_surface_count(); i++) {
-                        if (all_override.is_valid()) {
-                            mf.overrides.push_back(all_override);
-                        } else {
-                            mf.overrides.push_back(mi->get_surface_material(i));
-                        }
-                    }
-
-                    meshes.push_back(mf);
-                }
-            }
-        }
-    }
-
-    Spatial* s = Object::cast_to<Spatial>(p_at_node);
-
-    if (!mi && s) {
-        Array bmeshes = p_at_node->call("get_bake_meshes");
-        if (bmeshes.size() && (bmeshes.size() & 1) == 0) {
-            Transform xf = get_global_transform().affine_inverse()
-                         * s->get_global_transform();
-            Ref<Material> all_override;
-
-            GeometryInstance* gi = Object::cast_to<GeometryInstance>(p_at_node);
-            if (gi) {
-                all_override = gi->get_material_override();
-            }
-
-            for (int i = 0; i < bmeshes.size(); i += 2) {
-                Ref<Mesh> mesh = bmeshes[i];
-                if (!mesh.is_valid()) {
-                    continue;
-                }
-
-                Transform mesh_xform = xf * bmeshes[i + 1];
-
-                AABB aabb = mesh_xform.xform(mesh->get_aabb());
-
-                if (!bounds.intersects(aabb)) {
-                    continue;
-                }
-
-                MeshesFound mf;
-                mf.xform          = mesh_xform;
-                mf.node_path      = get_path_to(s);
-                mf.subindex       = i / 2;
-                mf.lightmap_scale = 1;
-                mf.mesh           = mesh;
-
-                if (gi) {
-                    mf.cast_shadows =
-                        gi->get_cast_shadows_setting()
-                        != GeometryInstance::SHADOW_CASTING_SETTING_OFF;
-                    mf.generate_lightmap = gi->get_generate_lightmap();
-                } else {
-                    mf.cast_shadows      = true;
-                    mf.generate_lightmap = true;
-                }
-
-                for (int j = 0; j < mesh->get_surface_count(); j++) {
-                    mf.overrides.push_back(all_override);
-                }
-
-                meshes.push_back(mf);
-            }
-        }
-    }
-
-    Light* light = Object::cast_to<Light>(p_at_node);
-
-    if (light && light->get_bake_mode() != Light::BAKE_DISABLED) {
-        LightsFound lf;
-        lf.xform = get_global_transform().affine_inverse()
-                 * light->get_global_transform();
-        lf.light = light;
-        lights.push_back(lf);
-    }
-
-    for (int i = 0; i < p_at_node->get_child_count(); i++) {
-        Node* child = p_at_node->get_child(i);
-        if (!child->get_owner()) {
-            continue; // maybe a helper
-        }
-
-        _find_meshes_and_lights(child, meshes, lights);
-    }
+AABB BakedLightmap::get_aabb() const {
+    return {-extents, extents * 2};
 }
 
-void BakedLightmap::_get_material_images(
-    const MeshesFound& p_found_mesh,
-    LightMapper::MeshData& r_mesh_data,
-    Vector<Ref<Texture>>& r_albedo_textures,
-    Vector<Ref<Texture>>& r_emission_textures
+PoolVector<Face3> BakedLightmap::get_faces(uint32_t) const {
+    return {};
+}
+
+BakedLightmap::BakeQuality BakedLightmap::get_bake_quality() const {
+    return bake_quality;
+}
+
+void BakedLightmap::set_bake_quality(const BakeQuality new_bake_quality) {
+    bake_quality = new_bake_quality;
+    _change_notify();
+}
+
+float BakedLightmap::get_bias() const {
+    return bias;
+}
+
+void BakedLightmap::set_bias(const float new_bias) {
+    ERR_FAIL_COND(new_bias < 0.00001f);
+    bias = new_bias;
+}
+
+int BakedLightmap::get_bounces() const {
+    return bounces;
+}
+
+void BakedLightmap::set_bounces(const int new_bounces) {
+    ERR_FAIL_COND(new_bounces < 0 || new_bounces > 16);
+    bounces = new_bounces;
+}
+
+float BakedLightmap::get_bounce_indirect_energy() const {
+    return bounce_indirect_energy;
+}
+
+void BakedLightmap::set_bounce_indirect_energy(
+    const float new_bounce_indirect_energy) {
+    ERR_FAIL_COND(new_bounce_indirect_energy < 0);
+    bounce_indirect_energy = new_bounce_indirect_energy;
+}
+
+float BakedLightmap::get_capture_cell_size() const {
+    return capture_cell_size;
+}
+
+void BakedLightmap::set_capture_cell_size(const float new_capture_cell_size) {
+    capture_cell_size = MAX(0.1f, new_capture_cell_size);
+}
+
+bool BakedLightmap::get_capture_enabled() const {
+    return capture_enabled;
+}
+
+void BakedLightmap::set_capture_enabled(const bool new_capture_enabled) {
+    capture_enabled = new_capture_enabled;
+    _change_notify();
+}
+
+float BakedLightmap::get_capture_propagation() const {
+    return capture_propagation;
+}
+
+void BakedLightmap::set_capture_propagation(
+    const float new_capture_propagation) {
+    capture_propagation = new_capture_propagation;
+}
+
+BakedLightmap::BakeQuality BakedLightmap::get_capture_quality() const {
+    return capture_quality;
+}
+
+void BakedLightmap::set_capture_quality(const BakeQuality new_capture_quality) {
+    capture_quality = new_capture_quality;
+}
+
+float BakedLightmap::get_default_texels_per_unit() const {
+    return default_texels_per_unit;
+}
+
+void BakedLightmap::set_default_texels_per_unit(
+    const float new_default_texels_per_unit
 ) {
-    for (int i = 0; i < p_found_mesh.mesh->get_surface_count(); ++i) {
-        Ref<SpatialMaterial> mat = p_found_mesh.overrides[i];
+    default_texels_per_unit = MAX(0, new_default_texels_per_unit);
+}
 
-        if (mat.is_null()) {
-            mat = p_found_mesh.mesh->surface_get_material(i);
+Color BakedLightmap::get_environment_custom_color() const {
+    return environment_custom_color;
+}
+
+void BakedLightmap::set_environment_custom_color(const Color& new_environment_custom_color) {
+    environment_custom_color = new_environment_custom_color;
+}
+
+float BakedLightmap::get_environment_custom_energy() const {
+    return environment_custom_energy;
+}
+
+void BakedLightmap::set_environment_custom_energy(
+    const float new_environment_custom_energy) {
+    environment_custom_energy = new_environment_custom_energy;
+}
+
+Ref<Sky> BakedLightmap::get_environment_custom_sky() const {
+    return environment_custom_sky;
+}
+
+void BakedLightmap::set_environment_custom_sky(const Ref<Sky>& new_environment_custom_sky) {
+    environment_custom_sky = new_environment_custom_sky;
+}
+
+Vector3 BakedLightmap::get_environment_custom_sky_rotation_degrees() const {
+    return environment_custom_sky_rotation_degrees;
+}
+
+void BakedLightmap::set_environment_custom_sky_rotation_degrees(
+    const Vector3& new_environment_custom_sky_rotation_degrees
+) {
+    environment_custom_sky_rotation_degrees = new_environment_custom_sky_rotation_degrees;
+}
+
+Color BakedLightmap::get_environment_min_light() const {
+    return environment_min_light;
+}
+
+void BakedLightmap::set_environment_min_light(
+    const Color& new_environment_min_light) {
+    environment_min_light = new_environment_min_light;
+}
+
+BakedLightmap::EnvironmentMode BakedLightmap::get_environment_mode() const {
+    return environment_mode;
+}
+
+void BakedLightmap::set_environment_mode(const EnvironmentMode new_environment_mode) {
+    environment_mode = new_environment_mode;
+    _change_notify();
+}
+
+Vector3 BakedLightmap::get_extents() const {
+    return extents;
+}
+
+void BakedLightmap::set_extents(const Vector3& new_extents) {
+    extents = new_extents;
+    update_gizmo();
+    _change_notify("extents");
+}
+
+bool BakedLightmap::is_generate_atlas_enabled() const {
+    return generate_atlas;
+}
+
+void BakedLightmap::set_generate_atlas(const bool new_generate_atlas_enabled) {
+    generate_atlas = new_generate_atlas_enabled;
+}
+
+#ifndef DISABLE_DEPRECATED
+String BakedLightmap::get_image_path() const {
+    return image_path;
+}
+
+void BakedLightmap::set_image_path(const String& new_image_path) {
+    image_path = new_image_path;
+}
+#endif
+
+Ref<BakedLightmapData> BakedLightmap::get_light_data() const {
+    return light_data;
+}
+
+void BakedLightmap::set_light_data(const Ref<BakedLightmapData>& new_light_data) {
+    if (light_data.is_valid()) {
+        if (is_inside_tree()) {
+            _clear_lightmaps();
         }
+        set_base(RID());
+    }
+    light_data = new_light_data;
+    _change_notify();
 
-        Ref<Texture> albedo_texture;
-        Color albedo_add = Color(1, 1, 1, 1);
-        Color albedo_mul = Color(1, 1, 1, 1);
-
-        Ref<Texture> emission_texture;
-        Color emission_add = Color(0, 0, 0, 0);
-        Color emission_mul = Color(1, 1, 1, 1);
-
-        if (mat.is_valid()) {
-            albedo_texture = mat->get_texture(SpatialMaterial::TEXTURE_ALBEDO);
-
-            if (albedo_texture.is_valid()) {
-                albedo_mul = mat->get_albedo();
-                albedo_add = Color(0, 0, 0, 0);
-            } else {
-                albedo_add = mat->get_albedo();
-            }
-
-            emission_texture =
-                mat->get_texture(SpatialMaterial::TEXTURE_EMISSION);
-            Color emission_color  = mat->get_emission();
-            float emission_energy = mat->get_emission_energy();
-
-            if (mat->get_emission_operator()
-                == SpatialMaterial::EMISSION_OP_ADD) {
-                emission_mul = Color(1, 1, 1) * emission_energy;
-                emission_add = emission_color * emission_energy;
-            } else {
-                emission_mul = emission_color * emission_energy;
-                emission_add = Color(0, 0, 0);
-            }
+    if (light_data.is_valid()) {
+        set_base(light_data->get_rid());
+        if (is_inside_tree()) {
+            _assign_lightmaps();
         }
-
-        LightMapper::MeshData::TextureDef albedo;
-        albedo.mul = albedo_mul;
-        albedo.add = albedo_add;
-
-        if (albedo_texture.is_valid()) {
-            albedo.tex_rid = albedo_texture->get_rid();
-            r_albedo_textures.push_back(albedo_texture);
-        }
-
-        r_mesh_data.albedo.push_back(albedo);
-
-        LightMapper::MeshData::TextureDef emission;
-        emission.mul = emission_mul;
-        emission.add = emission_add;
-
-        if (emission_texture.is_valid()) {
-            emission.tex_rid = emission_texture->get_rid();
-            r_emission_textures.push_back(emission_texture);
-        }
-        r_mesh_data.emission.push_back(emission);
     }
 }
 
-void BakedLightmap::_save_image(
-    String& r_base_path,
-    Ref<Image> r_img,
-    bool p_use_srgb
-) {
-    if (use_hdr) {
-        r_base_path += ".exr";
-    } else {
-        r_base_path += ".png";
-    }
-
-    String relative_path = r_base_path;
-    if (relative_path.begins_with("res://")) {
-        relative_path = relative_path.substr(6, relative_path.length());
-    }
-
-    bool hdr_grayscale = use_hdr && !use_color;
-
-    r_img->lock();
-    for (int i = 0; i < r_img->get_height(); i++) {
-        for (int j = 0; j < r_img->get_width(); j++) {
-            Color c = r_img->get_pixel(j, i);
-
-            c.r = MAX(c.r, environment_min_light.r);
-            c.g = MAX(c.g, environment_min_light.g);
-            c.b = MAX(c.b, environment_min_light.b);
-
-            if (hdr_grayscale) {
-                c = Color(c.get_v(), 0.0f, 0.0f);
-            }
-
-            if (p_use_srgb) {
-                c = c.to_srgb();
-            }
-
-            r_img->set_pixel(j, i, c);
-        }
-    }
-    r_img->unlock();
-
-    if (!use_color) {
-        if (use_hdr) {
-            r_img->convert(Image::FORMAT_RH);
-        } else {
-            r_img->convert(Image::FORMAT_L8);
-        }
-    }
-
-    if (use_hdr) {
-        r_img->save_exr(relative_path, !use_color);
-    } else {
-        r_img->save_png(relative_path);
-    }
+int BakedLightmap::get_max_atlas_size() const {
+    return max_atlas_size;
 }
 
-bool BakedLightmap::_lightmap_bake_step_function(
-    float p_completion,
-    const String& p_text,
-    void* ud,
-    bool p_refresh
-) {
-    BakeStepUD* bsud = (BakeStepUD*)ud;
-    bool ret         = false;
-    if (bsud->func) {
-        ret = bsud->func(
-            bsud->from_percent
-                + p_completion * (bsud->to_percent - bsud->from_percent),
-            p_text,
-            bsud->ud,
-            p_refresh
-        );
-    }
-    return ret;
+void BakedLightmap::set_max_atlas_size(const int new_max_atlas_size) {
+    ERR_FAIL_COND(new_max_atlas_size < 2048);
+    max_atlas_size = new_max_atlas_size;
+}
+
+bool BakedLightmap::is_using_denoiser() const {
+    return use_denoiser;
+}
+
+void BakedLightmap::set_use_denoiser(const bool new_using_denoiser) {
+    use_denoiser = new_using_denoiser;
+}
+
+bool BakedLightmap::is_using_hdr() const {
+    return use_hdr;
+}
+
+void BakedLightmap::set_use_hdr(const bool new_using_hdr) {
+    use_hdr = new_using_hdr;
+}
+
+bool BakedLightmap::is_using_color() const {
+    return use_color;
+}
+
+void BakedLightmap::set_use_color(const bool new_using_color) {
+    use_color = new_using_color;
 }
 
 BakedLightmap::BakeError BakedLightmap::bake(
-    Node* p_from_node,
-    String p_data_save_path
+    Node* from_node,
+    String data_save_path
 ) {
-    if (!p_from_node && !get_parent()) {
+    if (!from_node && !get_parent()) {
         return BAKE_ERROR_NO_ROOT;
     }
 
     bool no_save_path = false;
-    if (p_data_save_path == ""
+    if (data_save_path == ""
         && (get_light_data().is_null()
             || !get_light_data()->get_path().is_resource_file())) {
         no_save_path = true;
     }
 
-    if (p_data_save_path == "") {
+    if (data_save_path == "") {
         if (get_light_data().is_null()) {
             no_save_path = true;
         } else {
-            p_data_save_path = get_light_data()->get_path();
-            if (!p_data_save_path.is_resource_file()) {
+            data_save_path = get_light_data()->get_path();
+            if (!data_save_path.is_resource_file()) {
                 no_save_path = true;
             }
         }
@@ -792,25 +682,23 @@ BakedLightmap::BakeError BakedLightmap::bake(
     if (no_save_path) {
         if (image_path == "") {
             return BAKE_ERROR_NO_SAVE_PATH;
-        } else {
-            p_data_save_path = image_path;
         }
-
+        data_save_path = image_path;
         WARN_PRINT(
             "Using the deprecated property \"image_path\" as a save path, "
             "consider providing a better save path via the \"data_save_path\" "
             "parameter"
         );
-        p_data_save_path = image_path.plus_file("BakedLightmap.lmbake");
+        data_save_path = image_path.plus_file("BakedLightmap.lmbake");
     }
 
     {
         // check for valid save path
-        DirAccessRef d = DirAccess::open(p_data_save_path.get_base_dir());
+        DirAccessRef d = DirAccess::open(data_save_path.get_base_dir());
         if (!d) {
             ERR_FAIL_V_MSG(
                 BAKE_ERROR_NO_SAVE_PATH,
-                "Invalid save path '" + p_data_save_path + "'."
+                "Invalid save path '" + data_save_path + "'."
             );
         }
     }
@@ -840,21 +728,21 @@ BakedLightmap::BakeError BakedLightmap::bake(
     Vector<MeshesFound> meshes_found;
 
     _find_meshes_and_lights(
-        p_from_node ? p_from_node : get_parent(),
+        from_node ? from_node : get_parent(),
         meshes_found,
         lights_found
     );
 
-    if (meshes_found.size() == 0) {
+    if (meshes_found.empty()) {
         bake_end_function(time_started);
         return BAKE_ERROR_NO_MESHES;
     }
 
     for (int m_i = 0; m_i < meshes_found.size(); m_i++) {
         if (bake_step_function) {
-            float p        = (float)(m_i) / meshes_found.size();
+            float p        = static_cast<float>(m_i) / static_cast<float>(meshes_found.size());
             bool cancelled = bake_step_function(
-                p * 0.05,
+                p * 0.05f,
                 vformat(
                     TTR("Preparing geometry (%d/%d)"),
                     m_i + 1,
@@ -912,8 +800,8 @@ BakedLightmap::BakeError BakedLightmap::bake(
             const Vector3* nr        = nullptr;
             Vector<int> index        = a[Mesh::ARRAY_INDEX];
 
-            ERR_CONTINUE(uv2.size() == 0);
-            ERR_CONTINUE(normals.size() == 0);
+            ERR_CONTINUE(uv2.empty());
+            ERR_CONTINUE(normals.empty());
 
             if (!uv.empty()) {
                 uvr = uv.ptr();
@@ -925,7 +813,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
             int facecount;
             const int* ir = nullptr;
 
-            if (index.size()) {
+            if (!index.empty()) {
                 facecount = index.size() / 3;
                 ir        = index.ptr();
             } else {
@@ -984,7 +872,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
         Transform xf = lights_found[i].xform;
 
         if (Object::cast_to<DirectionalLight>(light)) {
-            DirectionalLight* l = Object::cast_to<DirectionalLight>(light);
+            auto* l = Object::cast_to<DirectionalLight>(light);
             lightmapper->add_directional_light(
                 light->get_bake_mode() == Light::BAKE_ALL,
                 -xf.basis.get_axis(Vector3::AXIS_Z).normalized(),
@@ -994,7 +882,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
                 l->get_param(Light::PARAM_SIZE)
             );
         } else if (Object::cast_to<OmniLight>(light)) {
-            OmniLight* l = Object::cast_to<OmniLight>(light);
+            auto* l = Object::cast_to<OmniLight>(light);
             lightmapper->add_omni_light(
                 light->get_bake_mode() == Light::BAKE_ALL,
                 xf.origin,
@@ -1006,7 +894,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
                 l->get_param(Light::PARAM_SIZE)
             );
         } else if (Object::cast_to<SpotLight>(light)) {
-            SpotLight* l = Object::cast_to<SpotLight>(light);
+            auto* l = Object::cast_to<SpotLight>(light);
             lightmapper->add_spot_light(
                 light->get_bake_mode() == Light::BAKE_ALL,
                 xf.origin,
@@ -1164,7 +1052,9 @@ BakedLightmap::BakeError BakedLightmap::bake(
         {
             bake_bounds = AABB(-extents, extents * 2.0);
             int subdiv  = nearest_power_of_2_templated(
-                int(bake_bounds.get_longest_axis_size() / capture_cell_size)
+                static_cast<int>(
+                    bake_bounds.get_longest_axis_size() / capture_cell_size
+                )
             );
             bake_bounds.size[bake_bounds.get_longest_axis_index()] =
                 subdiv * capture_cell_size;
@@ -1299,7 +1189,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
         }
 
         Ref<TextureLayered> texture;
-        String base_path = p_data_save_path.get_basename();
+        String base_path = data_save_path.get_basename();
 
         if (ResourceLoader::import) {
             _save_image(base_path, large_image, use_srgb);
@@ -1383,7 +1273,7 @@ BakedLightmap::BakeError BakedLightmap::bake(
             }
 
             Ref<Texture> texture;
-            String base_path = p_data_save_path.get_base_dir().plus_file(
+            String base_path = data_save_path.get_base_dir().plus_file(
                 images[i]->get_name()
             );
 
@@ -1460,8 +1350,8 @@ BakedLightmap::BakeError BakedLightmap::bake(
         }
     }
 
-    Error err = ResourceSaver::save(p_data_save_path, data);
-    data->set_path(p_data_save_path);
+    Error err = ResourceSaver::save(data_save_path, data);
+    data->set_path(data_save_path);
 
     if (err != OK) {
         bake_end_function(time_started);
@@ -1472,436 +1362,6 @@ BakedLightmap::BakeError BakedLightmap::bake(
     bake_end_function(time_started);
 
     return BAKE_ERROR_OK;
-}
-
-void BakedLightmap::set_capture_cell_size(float p_cell_size) {
-    capture_cell_size = MAX(0.1, p_cell_size);
-}
-
-float BakedLightmap::get_capture_cell_size() const {
-    return capture_cell_size;
-}
-
-void BakedLightmap::set_extents(const Vector3& p_extents) {
-    extents = p_extents;
-    update_gizmo();
-    _change_notify("extents");
-}
-
-Vector3 BakedLightmap::get_extents() const {
-    return extents;
-}
-
-void BakedLightmap::set_default_texels_per_unit(
-    const float& p_bake_texels_per_unit
-) {
-    default_texels_per_unit = MAX(0.0, p_bake_texels_per_unit);
-}
-
-float BakedLightmap::get_default_texels_per_unit() const {
-    return default_texels_per_unit;
-}
-
-void BakedLightmap::set_capture_enabled(bool p_enable) {
-    capture_enabled = p_enable;
-    _change_notify();
-}
-
-bool BakedLightmap::get_capture_enabled() const {
-    return capture_enabled;
-}
-
-void BakedLightmap::_notification(int p_what) {
-    if (p_what == NOTIFICATION_READY) {
-        if (light_data.is_valid()) {
-            _assign_lightmaps();
-        }
-        request_ready(); // will need ready again if re-enters tree
-    }
-
-    if (p_what == NOTIFICATION_EXIT_TREE) {
-        if (light_data.is_valid()) {
-            _clear_lightmaps();
-        }
-    }
-}
-
-void BakedLightmap::_assign_lightmaps() {
-    ERR_FAIL_COND(!light_data.is_valid());
-
-    bool atlassed_on_gles2 = false;
-
-    for (int i = 0; i < light_data->get_user_count(); i++) {
-        Ref<Resource> lightmap = light_data->get_user_lightmap(i);
-        ERR_CONTINUE(!lightmap.is_valid());
-        ERR_CONTINUE(
-            !Object::cast_to<Texture>(lightmap.ptr())
-            && !Object::cast_to<TextureLayered>(lightmap.ptr())
-        );
-
-        Node* node       = get_node(light_data->get_user_path(i));
-        int instance_idx = light_data->get_user_instance(i);
-        if (instance_idx >= 0) {
-            RID instance = node->call("get_bake_mesh_instance", instance_idx);
-            if (instance.is_valid()) {
-                int slice = light_data->get_user_lightmap_slice(i);
-                atlassed_on_gles2 =
-                    atlassed_on_gles2
-                    || (slice != -1
-                        && OS::get_singleton()->get_current_video_driver()
-                               == OS::VIDEO_DRIVER_GLES2);
-                VS::get_singleton()->instance_set_use_lightmap(
-                    instance,
-                    get_instance(),
-                    lightmap->get_rid(),
-                    slice,
-                    light_data->get_user_lightmap_uv_rect(i)
-                );
-            }
-        } else {
-            VisualInstance* vi = Object::cast_to<VisualInstance>(node);
-            ERR_CONTINUE(!vi);
-            int slice = light_data->get_user_lightmap_slice(i);
-            atlassed_on_gles2 =
-                atlassed_on_gles2
-                || (slice != -1
-                    && OS::get_singleton()->get_current_video_driver()
-                           == OS::VIDEO_DRIVER_GLES2);
-            VS::get_singleton()->instance_set_use_lightmap(
-                vi->get_instance(),
-                get_instance(),
-                lightmap->get_rid(),
-                slice,
-                light_data->get_user_lightmap_uv_rect(i)
-            );
-        }
-    }
-
-    if (atlassed_on_gles2) {
-        ERR_PRINT(
-            "GLES2 doesn't support layered textures, so lightmap atlassing is "
-            "not supported. Please re-bake the lightmap or switch to GLES3."
-        );
-    }
-}
-
-void BakedLightmap::_clear_lightmaps() {
-    ERR_FAIL_COND(!light_data.is_valid());
-    for (int i = 0; i < light_data->get_user_count(); i++) {
-        Node* node       = get_node(light_data->get_user_path(i));
-        int instance_idx = light_data->get_user_instance(i);
-        if (instance_idx >= 0) {
-            RID instance = node->call("get_bake_mesh_instance", instance_idx);
-            if (instance.is_valid()) {
-                VS::get_singleton()->instance_set_use_lightmap(
-                    instance,
-                    get_instance(),
-                    RID(),
-                    -1,
-                    Rect2(0, 0, 1, 1)
-                );
-            }
-        } else {
-            VisualInstance* vi = Object::cast_to<VisualInstance>(node);
-            ERR_CONTINUE(!vi);
-            VS::get_singleton()->instance_set_use_lightmap(
-                vi->get_instance(),
-                get_instance(),
-                RID(),
-                -1,
-                Rect2(0, 0, 1, 1)
-            );
-        }
-    }
-}
-
-Ref<Image> BakedLightmap::_get_irradiance_from_sky(
-    Ref<Sky> p_sky,
-    float p_energy,
-    Vector2i p_size
-) {
-    if (p_sky.is_null()) {
-        return Ref<Image>();
-    }
-
-    Ref<Image> sky_image;
-    Ref<PanoramaSky> panorama = p_sky;
-    if (panorama.is_valid()) {
-        sky_image = panorama->get_panorama()->get_data();
-    }
-    Ref<ProceduralSky> procedural = p_sky;
-    if (procedural.is_valid()) {
-        sky_image = procedural->get_data();
-    }
-
-    if (sky_image.is_null()) {
-        return Ref<Image>();
-    }
-
-    sky_image->convert(Image::FORMAT_RGBF);
-    sky_image->resize(p_size.x, p_size.y, Image::INTERPOLATE_CUBIC);
-
-    if (p_energy != 1.0) {
-        sky_image->lock();
-        for (int i = 0; i < p_size.y; i++) {
-            for (int j = 0; j < p_size.x; j++) {
-                sky_image
-                    ->set_pixel(j, i, sky_image->get_pixel(j, i) * p_energy);
-            }
-        }
-        sky_image->unlock();
-    }
-
-    return sky_image;
-}
-
-Ref<Image> BakedLightmap::_get_irradiance_map(
-    Ref<Environment> p_env,
-    Vector2i p_size
-) {
-    Environment::BGMode bg_mode = p_env->get_background();
-    switch (bg_mode) {
-        case Environment::BG_SKY: {
-            return _get_irradiance_from_sky(
-                p_env->get_sky(),
-                p_env->get_bg_energy(),
-                Vector2i(128, 64)
-            );
-        }
-        case Environment::BG_CLEAR_COLOR:
-        case Environment::BG_COLOR: {
-            Color c  = bg_mode == Environment::BG_CLEAR_COLOR
-                         ? Color(GLOBAL_GET(
-                              "rendering/environment/default_clear_color"
-                          ))
-                         : p_env->get_bg_color();
-            c.r     *= p_env->get_bg_energy();
-            c.g     *= p_env->get_bg_energy();
-            c.b     *= p_env->get_bg_energy();
-
-            Ref<Image> ret;
-            ret.instance();
-            ret->create(p_size.x, p_size.y, false, Image::FORMAT_RGBF);
-            ret->fill(c);
-            return ret;
-        }
-        default: {
-        }
-    }
-    return Ref<Image>();
-}
-
-void BakedLightmap::set_light_data(const Ref<BakedLightmapData>& p_data) {
-    if (light_data.is_valid()) {
-        if (is_inside_tree()) {
-            _clear_lightmaps();
-        }
-        set_base(RID());
-    }
-    light_data = p_data;
-    _change_notify();
-
-    if (light_data.is_valid()) {
-        set_base(light_data->get_rid());
-        if (is_inside_tree()) {
-            _assign_lightmaps();
-        }
-    }
-}
-
-Ref<BakedLightmapData> BakedLightmap::get_light_data() const {
-    return light_data;
-}
-
-void BakedLightmap::set_capture_propagation(float p_propagation) {
-    capture_propagation = p_propagation;
-}
-
-float BakedLightmap::get_capture_propagation() const {
-    return capture_propagation;
-}
-
-void BakedLightmap::set_capture_quality(BakeQuality p_quality) {
-    capture_quality = p_quality;
-}
-
-BakedLightmap::BakeQuality BakedLightmap::get_capture_quality() const {
-    return capture_quality;
-}
-
-void BakedLightmap::set_generate_atlas(bool p_enabled) {
-    generate_atlas = p_enabled;
-}
-
-bool BakedLightmap::is_generate_atlas_enabled() const {
-    return generate_atlas;
-}
-
-void BakedLightmap::set_max_atlas_size(int p_size) {
-    ERR_FAIL_COND(p_size < 2048);
-    max_atlas_size = p_size;
-}
-
-int BakedLightmap::get_max_atlas_size() const {
-    return max_atlas_size;
-}
-
-void BakedLightmap::set_bake_quality(BakeQuality p_quality) {
-    bake_quality = p_quality;
-    _change_notify();
-}
-
-BakedLightmap::BakeQuality BakedLightmap::get_bake_quality() const {
-    return bake_quality;
-}
-
-#ifndef DISABLE_DEPRECATED
-void BakedLightmap::set_image_path(const String& p_path) {
-    image_path = p_path;
-}
-
-String BakedLightmap::get_image_path() const {
-    return image_path;
-}
-#endif
-
-void BakedLightmap::set_use_denoiser(bool p_enable) {
-    use_denoiser = p_enable;
-}
-
-bool BakedLightmap::is_using_denoiser() const {
-    return use_denoiser;
-}
-
-void BakedLightmap::set_use_hdr(bool p_enable) {
-    use_hdr = p_enable;
-}
-
-bool BakedLightmap::is_using_hdr() const {
-    return use_hdr;
-}
-
-void BakedLightmap::set_use_color(bool p_enable) {
-    use_color = p_enable;
-}
-
-bool BakedLightmap::is_using_color() const {
-    return use_color;
-}
-
-void BakedLightmap::set_environment_mode(EnvironmentMode p_mode) {
-    environment_mode = p_mode;
-    _change_notify();
-}
-
-BakedLightmap::EnvironmentMode BakedLightmap::get_environment_mode() const {
-    return environment_mode;
-}
-
-void BakedLightmap::set_environment_custom_sky(const Ref<Sky>& p_sky) {
-    environment_custom_sky = p_sky;
-}
-
-Ref<Sky> BakedLightmap::get_environment_custom_sky() const {
-    return environment_custom_sky;
-}
-
-void BakedLightmap::set_environment_custom_sky_rotation_degrees(
-    const Vector3& p_rotation
-) {
-    environment_custom_sky_rotation_degrees = p_rotation;
-}
-
-Vector3 BakedLightmap::get_environment_custom_sky_rotation_degrees() const {
-    return environment_custom_sky_rotation_degrees;
-}
-
-void BakedLightmap::set_environment_custom_color(const Color& p_color) {
-    environment_custom_color = p_color;
-}
-
-Color BakedLightmap::get_environment_custom_color() const {
-    return environment_custom_color;
-}
-
-void BakedLightmap::set_environment_custom_energy(float p_energy) {
-    environment_custom_energy = p_energy;
-}
-
-float BakedLightmap::get_environment_custom_energy() const {
-    return environment_custom_energy;
-}
-
-void BakedLightmap::set_environment_min_light(Color p_min_light) {
-    environment_min_light = p_min_light;
-}
-
-Color BakedLightmap::get_environment_min_light() const {
-    return environment_min_light;
-}
-
-void BakedLightmap::set_bounces(int p_bounces) {
-    ERR_FAIL_COND(p_bounces < 0 || p_bounces > 16);
-    bounces = p_bounces;
-}
-
-int BakedLightmap::get_bounces() const {
-    return bounces;
-}
-
-void BakedLightmap::set_bounce_indirect_energy(float p_indirect_energy) {
-    ERR_FAIL_COND(p_indirect_energy < 0.0);
-    bounce_indirect_energy = p_indirect_energy;
-}
-
-float BakedLightmap::get_bounce_indirect_energy() const {
-    return bounce_indirect_energy;
-}
-
-void BakedLightmap::set_bias(float p_bias) {
-    ERR_FAIL_COND(p_bias < 0.00001f);
-    bias = p_bias;
-}
-
-float BakedLightmap::get_bias() const {
-    return bias;
-}
-
-AABB BakedLightmap::get_aabb() const {
-    return AABB(-extents, extents * 2);
-}
-
-PoolVector<Face3> BakedLightmap::get_faces(uint32_t p_usage_flags) const {
-    return PoolVector<Face3>();
-}
-
-void BakedLightmap::_validate_property(PropertyInfo& property) const {
-    if (property.name.begins_with("environment_custom_sky")
-        && environment_mode != ENVIRONMENT_MODE_CUSTOM_SKY) {
-        property.usage = 0;
-    }
-
-    if (property.name == "environment_custom_color"
-        && environment_mode != ENVIRONMENT_MODE_CUSTOM_COLOR) {
-        property.usage = 0;
-    }
-
-    if (property.name == "environment_custom_energy"
-        && environment_mode != ENVIRONMENT_MODE_CUSTOM_COLOR
-        && environment_mode != ENVIRONMENT_MODE_CUSTOM_SKY) {
-        property.usage = 0;
-    }
-
-    if (property.name.begins_with("atlas")
-        && OS::get_singleton()->get_current_video_driver()
-               == OS::VIDEO_DRIVER_GLES2) {
-        property.usage = PROPERTY_USAGE_NOEDITOR;
-    }
-
-    if (property.name.begins_with("capture")
-        && property.name != "capture_enabled" && !capture_enabled) {
-        property.usage = 0;
-    }
 }
 
 void BakedLightmap::_bind_methods() {
@@ -2326,30 +1786,571 @@ void BakedLightmap::_bind_methods() {
     BIND_ENUM_CONSTANT(ENVIRONMENT_MODE_CUSTOM_COLOR);
 }
 
-BakedLightmap::BakedLightmap() {
-    extents = Vector3(10, 10, 10);
+void BakedLightmap::_notification(int what) {
+    if (what == NOTIFICATION_READY) {
+        if (light_data.is_valid()) {
+            _assign_lightmaps();
+        }
+        request_ready(); // will need ready again if re-enters tree
+    }
 
-    default_texels_per_unit = 16.0f;
-    bake_quality            = BAKE_QUALITY_MEDIUM;
-    capture_quality         = BAKE_QUALITY_MEDIUM;
-    capture_propagation     = 1;
-    capture_enabled         = true;
-    bounces                 = 3;
-    bounce_indirect_energy  = 1.0;
-    image_path              = "";
-    set_disable_scale(true);
-    capture_cell_size = 0.5;
-
-    environment_mode          = ENVIRONMENT_MODE_DISABLED;
-    environment_custom_color  = Color(0.2f, 0.7f, 1);
-    environment_custom_energy = 1;
-    environment_min_light     = Color(0, 0, 0);
-
-    use_denoiser = true;
-    use_hdr      = true;
-    use_color    = true;
-    bias         = 0.005f;
-
-    generate_atlas = true;
-    max_atlas_size = 4096;
+    if (what == NOTIFICATION_EXIT_TREE) {
+        if (light_data.is_valid()) {
+            _clear_lightmaps();
+        }
+    }
 }
+
+void BakedLightmap::_validate_property(PropertyInfo& property) const {
+    if (property.name.begins_with("environment_custom_sky")
+        && environment_mode != ENVIRONMENT_MODE_CUSTOM_SKY) {
+        property.usage = 0;
+    }
+
+    if (property.name == "environment_custom_color"
+        && environment_mode != ENVIRONMENT_MODE_CUSTOM_COLOR) {
+        property.usage = 0;
+    }
+
+    if (property.name == "environment_custom_energy"
+        && environment_mode != ENVIRONMENT_MODE_CUSTOM_COLOR
+        && environment_mode != ENVIRONMENT_MODE_CUSTOM_SKY) {
+        property.usage = 0;
+    }
+
+    if (property.name.begins_with("atlas")
+        && OS::get_singleton()->get_current_video_driver()
+               == OS::VIDEO_DRIVER_GLES2) {
+        property.usage = PROPERTY_USAGE_NOEDITOR;
+    }
+
+    if (property.name.begins_with("capture")
+        && property.name != "capture_enabled" && !capture_enabled) {
+        property.usage = 0;
+    }
+}
+
+void BakedLightmap::_assign_lightmaps() {
+    ERR_FAIL_COND(!light_data.is_valid());
+
+    bool atlassed_on_gles2 = false;
+
+    for (int i = 0; i < light_data->get_user_count(); i++) {
+        Ref<Resource> lightmap = light_data->get_user_lightmap(i);
+        ERR_CONTINUE(!lightmap.is_valid());
+        ERR_CONTINUE(
+            !Object::cast_to<Texture>(lightmap.ptr())
+            && !Object::cast_to<TextureLayered>(lightmap.ptr())
+        );
+
+        Node* node       = get_node(light_data->get_user_path(i));
+        int instance_idx = light_data->get_user_instance(i);
+        if (instance_idx >= 0) {
+            RID instance = node->call("get_bake_mesh_instance", instance_idx);
+            if (instance.is_valid()) {
+                int slice = light_data->get_user_lightmap_slice(i);
+                atlassed_on_gles2 =
+                    atlassed_on_gles2
+                    || (slice != -1
+                        && OS::get_singleton()->get_current_video_driver()
+                               == OS::VIDEO_DRIVER_GLES2);
+                VS::get_singleton()->instance_set_use_lightmap(
+                    instance,
+                    get_instance(),
+                    lightmap->get_rid(),
+                    slice,
+                    light_data->get_user_lightmap_uv_rect(i)
+                );
+            }
+        } else {
+            const VisualInstance* vi = Object::cast_to<VisualInstance>(node);
+            ERR_CONTINUE(!vi);
+            int slice = light_data->get_user_lightmap_slice(i);
+            atlassed_on_gles2 =
+                atlassed_on_gles2
+                || (slice != -1
+                    && OS::get_singleton()->get_current_video_driver()
+                           == OS::VIDEO_DRIVER_GLES2);
+            VS::get_singleton()->instance_set_use_lightmap(
+                vi->get_instance(),
+                get_instance(),
+                lightmap->get_rid(),
+                slice,
+                light_data->get_user_lightmap_uv_rect(i)
+            );
+        }
+    }
+
+    if (atlassed_on_gles2) {
+        ERR_PRINT(
+            "GLES2 doesn't support layered textures, so lightmap atlassing is "
+            "not supported. Please re-bake the lightmap or switch to GLES3."
+        );
+    }
+}
+
+void BakedLightmap::_clear_lightmaps() {
+    ERR_FAIL_COND(!light_data.is_valid());
+    for (int i = 0; i < light_data->get_user_count(); i++) {
+        Node* node       = get_node(light_data->get_user_path(i));
+        int instance_idx = light_data->get_user_instance(i);
+        if (instance_idx >= 0) {
+            RID instance = node->call("get_bake_mesh_instance", instance_idx);
+            if (instance.is_valid()) {
+                VS::get_singleton()->instance_set_use_lightmap(
+                    instance,
+                    get_instance(),
+                    RID(),
+                    -1,
+                    Rect2(0, 0, 1, 1)
+                );
+            }
+        } else {
+            auto* vi = Object::cast_to<VisualInstance>(node);
+            ERR_CONTINUE(!vi);
+            VS::get_singleton()->instance_set_use_lightmap(
+                vi->get_instance(),
+                get_instance(),
+                RID(),
+                -1,
+                Rect2(0, 0, 1, 1)
+            );
+        }
+    }
+}
+
+Size2i BakedLightmap::_compute_lightmap_size(const MeshesFound& p_mesh) const {
+    double area    = 0;
+    double uv_area = 0;
+    for (int i = 0; i < p_mesh.mesh->get_surface_count(); i++) {
+        Array arrays                 = p_mesh.mesh->surface_get_arrays(i);
+        PoolVector<Vector3> vertices = arrays[Mesh::ARRAY_VERTEX];
+        PoolVector<Vector2> uv2      = arrays[Mesh::ARRAY_TEX_UV2];
+        PoolVector<int> indices      = arrays[Mesh::ARRAY_INDEX];
+
+        ERR_FAIL_COND_V(vertices.empty(), Vector2());
+        ERR_FAIL_COND_V(uv2.empty(), Vector2());
+
+        int vc                        = vertices.size();
+        PoolVector<Vector3>::Read vr  = vertices.read();
+        PoolVector<Vector2>::Read u2r = uv2.read();
+        PoolVector<int>::Read ir;
+        int ic = 0;
+
+        if (!indices.empty()) {
+            ic = indices.size();
+            ir = indices.read();
+        }
+
+        int faces = ic ? ic / 3 : vc / 3;
+        for (int j = 0; j < faces; j++) {
+            Vector3 vertex[3];
+            Vector2 uv[3];
+
+            for (int k = 0; k < 3; k++) {
+                int idx   = ic ? ir[j * 3 + k] : j * 3 + k;
+                vertex[k] = p_mesh.xform.xform(vr[idx]);
+                uv[k]     = u2r[idx];
+            }
+
+            Vector3 p1            = vertex[0];
+            Vector3 p2            = vertex[1];
+            Vector3 p3            = vertex[2];
+            double a              = p1.distance_to(p2);
+            double b              = p2.distance_to(p3);
+            double c              = p3.distance_to(p1);
+            double halfPerimeter  = (a + b + c) / 2.0;
+            area                 += sqrt(
+                halfPerimeter * (halfPerimeter - a) * (halfPerimeter - b)
+                * (halfPerimeter - c)
+            );
+
+            Vector2 uv_p1            = uv[0];
+            Vector2 uv_p2            = uv[1];
+            Vector2 uv_p3            = uv[2];
+            double uv_a              = uv_p1.distance_to(uv_p2);
+            double uv_b              = uv_p2.distance_to(uv_p3);
+            double uv_c              = uv_p3.distance_to(uv_p1);
+            double uv_halfPerimeter  = (uv_a + uv_b + uv_c) / 2.0;
+            uv_area                 += sqrt(
+                uv_halfPerimeter * (uv_halfPerimeter - uv_a)
+                * (uv_halfPerimeter - uv_b) * (uv_halfPerimeter - uv_c)
+            );
+        }
+    }
+
+    if (uv_area < 0.0001f) {
+        uv_area = 1.0;
+    }
+
+    int pixels = Math::round(
+        ceil((1.0 / sqrt(uv_area)) * sqrt(area * default_texels_per_unit))
+    );
+    int size = CLAMP(pixels, 2, 4096);
+    return {size, size};
+}
+
+void BakedLightmap::_get_material_images(
+    const MeshesFound& found_meshes,
+    LightMapper::MeshData& mesh_data,
+    Vector<Ref<Texture>>& albedo_textures,
+    Vector<Ref<Texture>>& emission_textures
+) {
+    for (int i = 0; i < found_meshes.mesh->get_surface_count(); ++i) {
+        Ref<SpatialMaterial> mat = found_meshes.overrides[i];
+
+        if (mat.is_null()) {
+            mat = found_meshes.mesh->surface_get_material(i);
+        }
+
+        Ref<Texture> albedo_texture;
+        Color albedo_add = Color(1, 1, 1, 1);
+        Color albedo_mul = Color(1, 1, 1, 1);
+
+        Ref<Texture> emission_texture;
+        Color emission_add = Color(0, 0, 0, 0);
+        Color emission_mul = Color(1, 1, 1, 1);
+
+        if (mat.is_valid()) {
+            albedo_texture = mat->get_texture(SpatialMaterial::TEXTURE_ALBEDO);
+
+            if (albedo_texture.is_valid()) {
+                albedo_mul = mat->get_albedo();
+                albedo_add = Color(0, 0, 0, 0);
+            } else {
+                albedo_add = mat->get_albedo();
+            }
+
+            emission_texture =
+                mat->get_texture(SpatialMaterial::TEXTURE_EMISSION);
+            Color emission_color  = mat->get_emission();
+            float emission_energy = mat->get_emission_energy();
+
+            if (mat->get_emission_operator()
+                == SpatialMaterial::EMISSION_OP_ADD) {
+                emission_mul = Color(1, 1, 1) * emission_energy;
+                emission_add = emission_color * emission_energy;
+            } else {
+                emission_mul = emission_color * emission_energy;
+                emission_add = Color(0, 0, 0);
+            }
+        }
+
+        LightMapper::MeshData::TextureDef albedo;
+        albedo.mul = albedo_mul;
+        albedo.add = albedo_add;
+
+        if (albedo_texture.is_valid()) {
+            albedo.tex_rid = albedo_texture->get_rid();
+            albedo_textures.push_back(albedo_texture);
+        }
+
+        mesh_data.albedo.push_back(albedo);
+
+        LightMapper::MeshData::TextureDef emission;
+        emission.mul = emission_mul;
+        emission.add = emission_add;
+
+        if (emission_texture.is_valid()) {
+            emission.tex_rid = emission_texture->get_rid();
+            emission_textures.push_back(emission_texture);
+        }
+        mesh_data.emission.push_back(emission);
+    }
+}
+
+Ref<Image> BakedLightmap::_get_irradiance_from_sky(
+    const Ref<Sky>& sky,
+    const float energy,
+    const Vector2i& size
+) {
+    if (sky.is_null()) {
+        return {};
+    }
+
+    Ref<Image> sky_image;
+    Ref<PanoramaSky> panorama = sky;
+    if (panorama.is_valid()) {
+        sky_image = panorama->get_panorama()->get_data();
+    }
+    Ref<ProceduralSky> procedural = sky;
+    if (procedural.is_valid()) {
+        sky_image = procedural->get_data();
+    }
+
+    if (sky_image.is_null()) {
+        return {};
+    }
+
+    sky_image->convert(Image::FORMAT_RGBF);
+    sky_image->resize(size.x, size.y, Image::INTERPOLATE_CUBIC);
+
+    if (energy != 1.0) {
+        sky_image->lock();
+        for (int i = 0; i < size.y; i++) {
+            for (int j = 0; j < size.x; j++) {
+                sky_image
+                    ->set_pixel(j, i, sky_image->get_pixel(j, i) * energy);
+            }
+        }
+        sky_image->unlock();
+    }
+
+    return sky_image;
+}
+
+Ref<Image> BakedLightmap::_get_irradiance_map(
+    Ref<Environment> environment,
+    Vector2i size
+) {
+    Environment::BGMode bg_mode = environment->get_background();
+    switch (bg_mode) {
+        case Environment::BG_SKY: {
+            return _get_irradiance_from_sky(
+                environment->get_sky(),
+                environment->get_bg_energy(),
+                Vector2i(128, 64)
+            );
+        }
+        case Environment::BG_CLEAR_COLOR:
+        case Environment::BG_COLOR: {
+            Color c  = bg_mode == Environment::BG_CLEAR_COLOR
+                         ? Color(GLOBAL_GET(
+                              "rendering/environment/default_clear_color"
+                          ))
+                         : environment->get_bg_color();
+            c.r     *= environment->get_bg_energy();
+            c.g     *= environment->get_bg_energy();
+            c.b     *= environment->get_bg_energy();
+
+            Ref<Image> ret;
+            ret.instance();
+            ret->create(size.x, size.y, false, Image::FORMAT_RGBF);
+            ret->fill(c);
+            return ret;
+        }
+        default: {
+        }
+    }
+    return {};
+}
+
+void BakedLightmap::_find_meshes_and_lights(
+    Node* at_node,
+    Vector<MeshesFound>& meshes_found,
+    Vector<LightsFound>& lights_found
+) {
+    AABB bounds = AABB(-extents, extents * 2.0);
+
+    auto* mi = Object::cast_to<MeshInstance>(at_node);
+    if (mi && mi->get_flag(GeometryInstance::FLAG_USE_BAKED_LIGHT)
+        && mi->is_visible_in_tree()) {
+        Ref<Mesh> mesh = mi->get_mesh();
+        if (mesh.is_valid()) {
+            bool all_have_uv2_and_normal = true;
+            bool surfaces_found          = false;
+            for (int i = 0; i < mesh->get_surface_count(); i++) {
+                if (mesh->surface_get_primitive_type(i)
+                    != Mesh::PRIMITIVE_TRIANGLES) {
+                    continue;
+                }
+                if (!(mesh->surface_get_format(i)
+                      & Mesh::ARRAY_FORMAT_TEX_UV2)) {
+                    all_have_uv2_and_normal = false;
+                    break;
+                }
+                if (!(mesh->surface_get_format(i)
+                      & Mesh::ARRAY_FORMAT_NORMAL)) {
+                    all_have_uv2_and_normal = false;
+                    break;
+                }
+                surfaces_found = true;
+            }
+
+            if (surfaces_found && all_have_uv2_and_normal) {
+                Transform mesh_xform = get_global_transform().affine_inverse()
+                                     * mi->get_global_transform();
+
+                AABB aabb = mesh_xform.xform(mesh->get_aabb());
+
+                if (bounds.intersects(aabb)) {
+                    MeshesFound mf;
+                    mf.cast_shadows =
+                        mi->get_cast_shadows_setting()
+                        != GeometryInstance::SHADOW_CASTING_SETTING_OFF;
+                    mf.generate_lightmap = mi->get_generate_lightmap();
+                    mf.xform             = mesh_xform;
+                    mf.node_path         = get_path_to(mi);
+                    mf.subindex          = -1;
+                    mf.mesh              = mesh;
+
+                    static const int lightmap_scale[4] =
+                        {1, 2, 4, 8}; // GeometryInstance3D::LIGHTMAP_SCALE_MAX
+                                      // = { 1, 2, 4, 8 };
+                    mf.lightmap_scale =
+                        lightmap_scale[mi->get_lightmap_scale()];
+
+                    Ref<Material> all_override = mi->get_material_override();
+                    for (int i = 0; i < mesh->get_surface_count(); i++) {
+                        if (all_override.is_valid()) {
+                            mf.overrides.push_back(all_override);
+                        } else {
+                            mf.overrides.push_back(mi->get_surface_material(i));
+                        }
+                    }
+
+                    meshes_found.push_back(mf);
+                }
+            }
+        }
+    }
+
+    auto s = Object::cast_to<Spatial>(at_node);
+
+    if (!mi && s) {
+        Array bmeshes = at_node->call("get_bake_meshes");
+        if (!bmeshes.empty() && (bmeshes.size() & 1) == 0) {
+            Transform xf = get_global_transform().affine_inverse()
+                         * s->get_global_transform();
+            Ref<Material> all_override;
+
+            auto gi = Object::cast_to<GeometryInstance>(at_node);
+            if (gi) {
+                all_override = gi->get_material_override();
+            }
+
+            for (int i = 0; i < bmeshes.size(); i += 2) {
+                Ref<Mesh> mesh = bmeshes[i];
+                if (!mesh.is_valid()) {
+                    continue;
+                }
+
+                Transform mesh_xform = xf * bmeshes[i + 1];
+
+                AABB aabb = mesh_xform.xform(mesh->get_aabb());
+
+                if (!bounds.intersects(aabb)) {
+                    continue;
+                }
+
+                MeshesFound mf;
+                mf.xform          = mesh_xform;
+                mf.node_path      = get_path_to(s);
+                mf.subindex       = i / 2;
+                mf.lightmap_scale = 1;
+                mf.mesh           = mesh;
+
+                if (gi) {
+                    mf.cast_shadows =
+                        gi->get_cast_shadows_setting()
+                        != GeometryInstance::SHADOW_CASTING_SETTING_OFF;
+                    mf.generate_lightmap = gi->get_generate_lightmap();
+                } else {
+                    mf.cast_shadows      = true;
+                    mf.generate_lightmap = true;
+                }
+
+                for (int j = 0; j < mesh->get_surface_count(); j++) {
+                    mf.overrides.push_back(all_override);
+                }
+
+                meshes_found.push_back(mf);
+            }
+        }
+    }
+
+    auto light = Object::cast_to<Light>(at_node);
+
+    if (light && light->get_bake_mode() != Light::BAKE_DISABLED) {
+        LightsFound lf;
+        lf.xform = get_global_transform().affine_inverse()
+                 * light->get_global_transform();
+        lf.light = light;
+        lights_found.push_back(lf);
+    }
+
+    for (int i = 0; i < at_node->get_child_count(); i++) {
+        Node* child = at_node->get_child(i);
+        if (!child->get_owner()) {
+            continue; // maybe a helper
+        }
+
+        _find_meshes_and_lights(child, meshes_found, lights_found);
+    }
+}
+
+void BakedLightmap::_save_image(
+    String& r_base_path,
+    Ref<Image> r_img,
+    bool use_srgb
+) const {
+    if (use_hdr) {
+        r_base_path += ".exr";
+    } else {
+        r_base_path += ".png";
+    }
+
+    String relative_path = r_base_path;
+    if (relative_path.begins_with("res://")) {
+        relative_path = relative_path.substr(6, relative_path.length());
+    }
+
+    bool hdr_grayscale = use_hdr && !use_color;
+
+    r_img->lock();
+    for (int i = 0; i < r_img->get_height(); i++) {
+        for (int j = 0; j < r_img->get_width(); j++) {
+            Color c = r_img->get_pixel(j, i);
+
+            c.r = MAX(c.r, environment_min_light.r);
+            c.g = MAX(c.g, environment_min_light.g);
+            c.b = MAX(c.b, environment_min_light.b);
+
+            if (hdr_grayscale) {
+                c = Color(c.get_v(), 0.0f, 0.0f);
+            }
+
+            if (use_srgb) {
+                c = c.to_srgb();
+            }
+
+            r_img->set_pixel(j, i, c);
+        }
+    }
+    r_img->unlock();
+
+    if (!use_color) {
+        if (use_hdr) {
+            r_img->convert(Image::FORMAT_RH);
+        } else {
+            r_img->convert(Image::FORMAT_L8);
+        }
+    }
+
+    if (use_hdr) {
+        r_img->save_exr(relative_path, !use_color);
+    } else {
+        r_img->save_png(relative_path);
+    }
+}
+
+bool BakedLightmap::_lightmap_bake_step_function(
+    float completion,
+    const String& text,
+    void* user_data,
+    bool refresh
+) {
+    auto bsud = (BakeStepUD*)user_data;
+    bool ret         = false;
+    if (bsud->func) {
+        ret = bsud->func(
+            bsud->from_percent
+                + completion * (bsud->to_percent - bsud->from_percent),
+            text,
+            bsud->ud,
+            refresh
+        );
+    }
+    return ret;
+}
+
