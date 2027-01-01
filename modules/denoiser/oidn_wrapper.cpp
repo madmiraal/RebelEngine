@@ -6,56 +6,65 @@
 
 #include "oidn_wrapper.h"
 
+#include "core/error_macros.h"
+#include "core/ustring.h"
 #include "third-party/oidn/include/OpenImageDenoise/oidn.h"
 
-#include <stdio.h>
-
-void* oidn_denoiser_init() {
-    OIDNDeviceImpl* device = oidnNewDevice(OIDN_DEVICE_TYPE_CPU);
-    oidnCommitDevice(device);
-    return device;
+namespace OIDN {
+void* create_device() {
+    auto* new_oidn_device = oidnNewDevice(OIDN_DEVICE_TYPE_CPU);
+    oidnCommitDevice(new_oidn_device);
+    return new_oidn_device;
 }
 
-bool oidn_denoise(void* deviceptr, float* p_floats, int p_width, int p_height) {
-    OIDNDeviceImpl* device = (OIDNDeviceImpl*)deviceptr;
-    OIDNFilter filter      = oidnNewFilter(device, "RTLightmap");
+void destroy_device(void* oidn_device) {
+    oidnReleaseDevice(static_cast<OIDNDevice>(oidn_device));
+}
+
+bool denoise(
+    void* oidn_device,
+    void* rgb_float_data,
+    const int width,
+    const int height
+) {
+    OIDNFilter oidn_filter =
+        oidnNewFilter(static_cast<OIDNDevice>(oidn_device), "RTLightmap");
+    // Set filter parameters.
     oidnSetSharedFilterImage(
-        filter,
+        oidn_filter,
         "color",
-        (void*)p_floats,
+        rgb_float_data,
         OIDN_FORMAT_FLOAT3,
-        p_width,
-        p_height,
+        width,
+        height,
         0,
         0,
         0
     );
     oidnSetSharedFilterImage(
-        filter,
+        oidn_filter,
         "output",
-        (void*)p_floats,
+        rgb_float_data,
         OIDN_FORMAT_FLOAT3,
-        p_width,
-        p_height,
+        width,
+        height,
         0,
         0,
         0
     );
-    oidnSetFilter1b(filter, "hdr", true);
-    oidnCommitFilter(filter);
-    oidnExecuteFilter(filter);
+    oidnSetFilter1b(oidn_filter, "hdr", true);
+    oidnCommitFilter(oidn_filter);
+    oidnExecuteFilter(oidn_filter);
 
-    const char* msg;
-    bool success = true;
-    if (oidnGetDeviceError(device, &msg) != OIDN_ERROR_NONE) {
-        printf("LightmapDenoiser: %s\n", msg);
-        success = false;
-    }
+    const char* message;
+    ERR_FAIL_COND_V_MSG(
+        oidnGetDeviceError(static_cast<OIDNDevice>(oidn_device), &message)
+            != OIDN_ERROR_NONE,
+        false,
+        "LightmapDenoiser: " + String(message)
+    );
 
-    oidnReleaseFilter(filter);
-    return success;
+    oidnReleaseFilter(oidn_filter);
+    return true;
 }
-
-void oidn_denoiser_finish(void* device) {
-    oidnReleaseDevice((OIDNDeviceImpl*)device);
-}
+} // namespace OIDN

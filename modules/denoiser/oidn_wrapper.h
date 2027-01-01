@@ -7,8 +7,10 @@
 #ifndef OIDN_WRAPPER_H
 #define OIDN_WRAPPER_H
 
-void* oidn_denoiser_init();
-bool oidn_denoise(void* device, float* p_floats, int p_width, int p_height);
-void oidn_denoiser_finish(void* device);
+namespace OIDN {
+void* create_device();
+void destroy_device(void* oidn_device);
+bool denoise(void* oidn_device, void* rgb_float_data, int width, int height);
+} // namespace OIDN
 
 #endif // OIDN_WRAPPER_H

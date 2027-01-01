@@ -7,26 +7,22 @@
 #ifndef LIGHTMAP_DENOISER_H
 #define LIGHTMAP_DENOISER_H
 
-#include "core/class_db.h"
 #include "scene/3d/lightmap.h"
-
-struct OIDNDeviceImpl;
 
 class OIDNLightmapDenoiser : public LightmapDenoiser {
     GDCLASS(OIDNLightmapDenoiser, LightmapDenoiser);
 
-protected:
-    void* device = nullptr;
-
 public:
-    static LightmapDenoiser* create_oidn_denoiser();
-
-    Ref<Image> denoise_image(const Ref<Image>& p_image) override;
-
-    static void make_default_denoiser();
-
     OIDNLightmapDenoiser();
     ~OIDNLightmapDenoiser() override;
+
+    Ref<Image> denoise_image(const Ref<Image>& image) override;
+
+    static LightmapDenoiser* create_oidn_denoiser();
+    static void make_default_denoiser();
+
+protected:
+    void* oidn_device = nullptr;
 };
 
 #endif // LIGHTMAP_DENOISER_H
